@@ -1,56 +1,54 @@
 # Tiny Tapeout project information
 project:
-  title:        "Silicon Characterisation Project"      # Project title
-  author:       "Hollis Francis"      # Your name
-  discord:      ".mathprofessor"      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
-  description:  "Ring-oscillator bank, mismatch array, adder timing loops to measure gate delay versus temperature and within-die variation on IHP's open 130 nm PDK."      # One line description of what your project does
-  language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
-  clock_hz:     0       # Clock frequency in Hz (or 0 if not applicable)
+  title:        "Silicon Characterisation Project"
+  author:       "Hollis Francis"
+  discord:      ".mathprofessor"
+  description:  "On-chip oscillator bank with a gated counter for measuring gate delay, mismatch and adder timing"
+  language:     "Verilog"
+  clock_hz:     50000000
 
-  # How many tiles your design occupies? A single tile is about 202x155 uM.
-  tiles: "1x1"          # Valid values: 1x1, 1x2, 2x2, 3x2, 4x2, 6x2, 8x2, 3x4, 4x4, 5x4, 6x4 or 8x4
+  # How many tiles your design occupies? A single tile is about 167x108 uM.
+  tiles: "1x1"
 
   # Your top module name must start with "tt_um_". Make it unique by including your github username:
-  top_module: "tt_um_herrhollis_si_characterisation"
-  
+  top_module:  "tt_um_herrhollis_si_characterisation"
+
   # List your project's source files here.
   # Source files must be in ./src and you must list each source file separately, one per line.
-  # Don't forget to also update `PROJECT_SOURCES` in test/Makefile.
   source_files:
     - "project.v"
     - "si_core.v"
 
 # The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
-# This section is for the datasheet/website. Use descriptive names (e.g., RX, TX, MOSI, SCL, SEG_A, etc.).
 pinout:
   # Inputs
-  ui[0]: "gate_start"
-  ui[1]: "ring_en"
-  ui[2]: "div_sel0"
-  ui[3]: "div_sel1"
-  ui[4]: "byte_sel"
-  ui[5]: ""
-  ui[6]: ""
-  ui[7]: ""
+  ui[0]: "gate_start (rising edge starts a measurement)"
+  ui[1]: "ring_en (1 = oscillators enabled)"
+  ui[2]: "div_sel[0]"
+  ui[3]: "div_sel[1]"
+  ui[4]: "byte_sel (0 = count low byte, 1 = count high byte)"
+  ui[5]: "osc_sel[0]"
+  ui[6]: "osc_sel[1]"
+  ui[7]: "osc_sel[2]"
 
   # Outputs
-  uo[0]: "count0"
-  uo[1]: "count1"
-  uo[2]: "count2"
-  uo[3]: "count3"
-  uo[4]: "count4"
-  uo[5]: "count5"
-  uo[6]: "count6"
-  uo[7]: "count7"
+  uo[0]: "count[0] (or count[8] when byte_sel = 1)"
+  uo[1]: "count[1] (or count[9])"
+  uo[2]: "count[2] (or count[10])"
+  uo[3]: "count[3] (or count[11])"
+  uo[4]: "count[4] (or count[12])"
+  uo[5]: "count[5] (or count[13])"
+  uo[6]: "count[6] (or count[14])"
+  uo[7]: "count[7] (or count[15])"
 
   # Bidirectional pins
-  uio[0]: "gate_done"
-  uio[1]: "div_out"
-  uio[2]: ""
-  uio[3]: ""
+  uio[0]: "gate_done (output)"
+  uio[1]: "div_out (output, divided oscillator frequency)"
+  uio[2]: "osc_sel[3] (input)"
+  uio[3]: "osc_sel[4] (input)"
   uio[4]: ""
   uio[5]: ""
-  uio[6]: ""
+  uio[6]: "jit_bit (output, oscillator 0 sampled on each div_out rising edge)"
   uio[7]: ""
 
 # Do not change!
