@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """Silicon art for the Tiny Tapeout IHP tile: pixel text "HF".
 
-Draws on TopMetal1 (GDS 126/0) as Manhattan rectangles only (no curves, no text objects).
+Draws on Metal4 (GDS 50/0; TopMetal1 is forbidden by the sg13cmos5l precheck) as Manhattan rectangles only (no curves, no text objects).
 Writes macros/si_art.gds, macros/si_art.lef and a preview PNG.
-Layers and file format follow the Tiny Tapeout "Creating Silicon Art" guide (IHP: art 126/0,
-prBoundary 189/4).  Run:  python3 make_si_art.py   (needs: pip install klayout matplotlib)
+File format follows the Tiny Tapeout "Creating Silicon Art" guide (prBoundary 189/4); the art layer is
+Metal4 because the sg13cmos5l precheck rejects TopMetal1.  Run:  python3 make_si_art.py   (needs: pip install klayout matplotlib)
 """
 import klayout.db as db
 
 CELL = "si_art"
-ART_LAYER, ART_DT = 126, 0        # TopMetal1
+ART_LAYER, ART_DT = 50, 0         # Metal4
 PR_LAYER, PR_DT = 189, 4          # prBoundary
-PITCH = 4.2                       # um per pixel; TopMetal1 min width and spacing are 1.64 um
+PITCH = 3.0                       # um per pixel; fits between the Metal4 power straps (18.03 to 61.83 um)
 SITE_W, ROW_H = 0.48, 3.78        # sg13cmos5l site width and row height (um)
 
 FONT = {  # 5 x 7 blocky capitals, no corner-only contacts
@@ -82,6 +82,10 @@ MACRO {CELL}
   ORIGIN 0 0 ;
   SIZE {box_w:.3f} BY {box_h:.3f} ;
   SYMMETRY X Y ;
+  OBS
+    LAYER Metal4 ;
+      RECT 0 0 {box_w:.3f} {box_h:.3f} ;
+  END
 END {CELL}
 END LIBRARY
 """
@@ -92,7 +96,7 @@ chk = db.Layout(); chk.read("macros/%s.gds" % CELL)
 t = chk.cell(CELL); rr = db.Region(t.shapes(chk.layer(ART_LAYER, ART_DT)))
 print("polygons", rr.count(), "area um2", round(rr.area()/1e6, 1), "bbox", rr.bbox())
 print("all manhattan:", all(all((e.dx() == 0 or e.dy() == 0) for e in p.each_edge()) for p in rr.each()))
-print("width<1.64 :", rr.width_check(1640).count(), " space<1.64:", rr.space_check(1640).count())
+print("width<0.4 :", rr.width_check(400).count(), " space<0.4:", rr.space_check(400).count())
 print("on 5 nm grid:", all(v % 5 == 0 for p in rr.each() for pt in p.each_point_hull() for v in (pt.x, pt.y)))
 print(f"art {art_w:.1f} x {art_h:.1f} um, prBoundary/LEF {box_w} x {box_h} um, "
       f"{round(box_w/SITE_W)} sites x {round(box_h/ROW_H)} rows")
@@ -105,5 +109,5 @@ for p in rr.each():
     ax.fill(xs, ys, color="#b8860b")
 ax.add_patch(plt.Rectangle((0, 0), box_w, box_h, fill=False, ec="#888", lw=0.8, ls="--"))
 ax.set_aspect("equal"); ax.set_xlabel("x (um)", fontsize=8); ax.set_ylabel("y (um)", fontsize=8)
-ax.tick_params(labelsize=7); ax.set_title("si_art on TopMetal1 (dashed = prBoundary)", fontsize=9, loc="left")
+ax.tick_params(labelsize=7); ax.set_title("si_art on Metal4 (dashed = prBoundary)", fontsize=9, loc="left")
 fig.savefig("si_art_preview.png", dpi=200, bbox_inches="tight")
