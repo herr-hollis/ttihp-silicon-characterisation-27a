@@ -11,7 +11,7 @@ import klayout.db as db
 CELL = "si_art"
 ART_LAYER, ART_DT = 50, 0         # Metal4
 PR_LAYER, PR_DT = 189, 4          # prBoundary
-PITCH = 3.0                       # um per pixel; fits between the Metal4 power straps (18.03 to 61.83 um)
+PITCH = 2.4                       # um per pixel; fits between the Metal4 power straps (18.03 to 61.83 um)
 SITE_W, ROW_H = 0.48, 3.78        # sg13cmos5l site width and row height (um)
 
 FONT = {  # 5 x 7 blocky capitals, no corner-only contacts
