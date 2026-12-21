@@ -5,6 +5,11 @@
 
 `default_nettype none
 
+// Silicon art: the geometry comes from macros/si_art.gds (Metal4), not from logic.
+(* blackbox *) (* keep *)
+module si_art ();
+endmodule
+
 module tt_um_herrhollis_si_characterisation (
     input  wire [7:0] ui_in,    // Dedicated inputs
     output wire [7:0] uo_out,   // Dedicated outputs
@@ -35,6 +40,9 @@ module tt_um_herrhollis_si_characterisation (
         .div_out   (div_out),
         .trng_bit  (trng_bit)
     );
+
+    (* keep *)
+    si_art art();
 
     assign uo_out  = data;
     assign uio_out = {1'b0, trng_bit, 4'b0000, div_out, gate_done};
