@@ -7,7 +7,7 @@
 `timescale 1ns/1fs
 `endif
 // Silicon Characterisation Project, version 2 (pre-silicon).
-// A bank of 49 selectable oscillators, adder loops and a tapped delay line shares one divider and one gated
+// A bank of 52 selectable oscillators, adder loops and a tapped delay line shares one divider and one gated
 // counter. Every gate is a tiny wrapper module with its own hierarchy, so synthesis
 // cannot merge, resize or constant-fold the loops. The #delays are simulation-only
 // (compiled under COCOTB_SIM) and are NOT silicon numbers.
@@ -19,6 +19,36 @@ module ro_inv (input wire A, output wire Y);
     assign #0.0265 Y = ~A;
 `else
     assign Y = ~A;
+`endif
+endmodule
+
+// Inverters with a fixed drive strength. In silicon they are the library cells sg13cmos5l_inv_1,
+// _4 and _8 placed by name (synthesis cannot resize them). In RTL simulation (COCOTB_SIM) they are
+// plain delayed inverters; the three delays are a MODEL ONLY, not silicon numbers.
+(* keep_hierarchy *)
+module ro_inv_x1 (input wire A, output wire Y);
+`ifdef COCOTB_SIM
+    assign #0.032 Y = ~A;
+`else
+    sg13cmos5l_inv_1 u (.A(A), .Y(Y));
+`endif
+endmodule
+
+(* keep_hierarchy *)
+module ro_inv_x4 (input wire A, output wire Y);
+`ifdef COCOTB_SIM
+    assign #0.0265 Y = ~A;
+`else
+    sg13cmos5l_inv_4 u (.A(A), .Y(Y));
+`endif
+endmodule
+
+(* keep_hierarchy *)
+module ro_inv_x8 (input wire A, output wire Y);
+`ifdef COCOTB_SIM
+    assign #0.0245 Y = ~A;
+`else
+    sg13cmos5l_inv_8 u (.A(A), .Y(Y));
 `endif
 endmodule
 
@@ -185,6 +215,33 @@ module ring_n #(parameter N = 11, parameter KIND = 0) (
                 end else begin : rest
                     (* keep *) ro_nor2 u (.A(prev), .B(1'b0), .Y(n[i]));
                 end
+            end
+        end
+    endgenerate
+    assign out = n[N-1];
+endmodule
+
+// Drive-strength ring: NAND2 enable stage plus 10 inverters that are all the same library cell
+// (DRIVE 1, 4 or 8 selects sg13cmos5l_inv_1, _4 or _8). The NAND2 stage is chosen by synthesis and is
+// the same in all three rings, so compare each ring with the simulation of this same ring.
+module ring_drive #(parameter DRIVE = 1) (
+    input  wire en,
+    output wire out
+);
+    localparam N = 11;
+    wire [N-1:0] n;
+    genvar i;
+    generate
+        for (i = 0; i < N; i = i + 1) begin : g_st
+            wire prev = (i == 0) ? n[N-1] : n[i-1];
+            if (i == 0) begin : first
+                (* keep *) ro_nand2 u (.A(en), .B(prev), .Y(n[i]));
+            end else if (DRIVE == 1) begin : d1
+                (* keep *) ro_inv_x1 u (.A(prev), .Y(n[i]));
+            end else if (DRIVE == 4) begin : d4
+                (* keep *) ro_inv_x4 u (.A(prev), .Y(n[i]));
+            end else begin : d8
+                (* keep *) ro_inv_x8 u (.A(prev), .Y(n[i]));
             end
         end
     endgenerate
@@ -608,7 +665,8 @@ endmodule
 // 33: fanout-3 loaded ring
 // 34-41: 8 more identical rings (mismatch array, with slots 1-16: 24 rings in all)
 // 42: NAND4 ring  43: NOR3 ring  44: MUX2 chain ring  45: XNOR2 ring  46: A22OI ring
-// 47: AND2 chain ring   48: slow reference ring (41 stages)   49-59: off (0)
+// 47: AND2 chain ring   48: slow reference ring (41 stages)
+// 49: NAND2 + 10 x inv_1 ring   50: NAND2 + 10 x inv_4 ring   51: NAND2 + 10 x inv_8 ring   52-59: off (0)
 // 60-63: tapped-delay-line view (osc_sel[5:2] = 1111): the measured oscillator also feeds
 //        the delay line and a snapshot is read out instead of the count.
 //        60: ring 11 inv   61: ring 5   62: ring 21   63: Kogge-Stone 8 loop
@@ -657,7 +715,10 @@ module osc_bank (
         end
     endgenerate
     ring_n #(.N(41), .KIND(0)) u_slow (.en(en), .dis(dis), .out(o[48]));
-    assign o[59:49] = 11'b0;
+    ring_drive #(.DRIVE(1)) u_d1 (.en(en), .out(o[49]));
+    ring_drive #(.DRIVE(4)) u_d4 (.en(en), .out(o[50]));
+    ring_drive #(.DRIVE(8)) u_d8 (.en(en), .out(o[51]));
+    assign o[59:52] = 8'b0;
     assign o[60] = o[0];
     assign o[61] = o[17];
     assign o[62] = o[18];
