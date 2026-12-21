@@ -3,7 +3,7 @@ project:
   title:        "Silicon Characterisation Project"
   author:       "Hollis Francis"
   discord:      ".mathprofessor"
-  description:  "On-chip bank of 34 oscillators and adder loops with a gated counter, plus a heater, aging pair and entropy bit"
+  description:  "On-chip bank of 49 oscillators and adder loops with a gated counter and a tapped delay line, plus a heater, aging pair and entropy bit"
   language:     "Verilog"
   clock_hz:     50000000
 
@@ -32,7 +32,7 @@ pinout:
   ui[7]: "osc_sel[2]"
 
   # Outputs
-  uo[0]: "count[0] (or count[8] when byte_sel = 1)"
+  uo[0]: "count[0] (or count[8] when byte_sel = 1; delay-line snapshot in slots 60-63)"
   uo[1]: "count[1] (or count[9])"
   uo[2]: "count[2] (or count[10])"
   uo[3]: "count[3] (or count[11])"
