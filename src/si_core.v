@@ -292,17 +292,17 @@ module adder_ks8 (
     output wire [7:0] sum,
     output wire       cout
 );
-    wire [7:0] p, g0;
+    wire [7:0] p, gen0;
     wire       g0m;
     genvar i;
     generate
         for (i = 0; i < 8; i = i + 1) begin : g_pg
             (* keep *) ro_xor2 up (.A(a[i]), .B(b[i]), .Y(p[i]));
-            (* keep *) ro_and2 ug (.A(a[i]), .B(b[i]), .Y(g0[i]));
+            (* keep *) ro_and2 ug (.A(a[i]), .B(b[i]), .Y(gen0[i]));
         end
     endgenerate
-    (* keep *) ro_ao21 u_cin (.A1(p[0]), .A2(cin), .B1(g0[0]), .Y(g0m));
-    wire [7:0] G0 = {g0[7:1], g0m};
+    (* keep *) ro_ao21 u_cin (.A1(p[0]), .A2(cin), .B1(gen0[0]), .Y(g0m));
+    wire [7:0] G0 = {gen0[7:1], g0m};
     wire [7:0] G1, P1, G2, P2, G3;
     generate
         for (i = 0; i < 8; i = i + 1) begin : g_l1
