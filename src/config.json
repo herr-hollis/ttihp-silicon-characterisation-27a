@@ -71,25 +71,5 @@
   "MAGIC_DEF_LABELS": 0,
 
   "//": "Only export pin area in LEF (without any connected nets)",
-  "MAGIC_WRITE_LEF_PINONLY": 1,
-
-  "//": "Silicon art macro (Metal4, between the power straps). Remove these lines and the si_art lines in project.v to undo.",
-  "MACROS": {
-    "si_art": {
-      "instances": {
-        "art": {
-          "location": [26.4, 3.78],
-          "orientation": "N"
-        }
-      },
-      "gds": ["dir::../macros/si_art.gds"],
-      "lef": ["dir::../macros/si_art.lef"]
-    }
-  },
-  "//": "Stock PDN script minus its macro grid (the art macro has no power pins).",
-  "PDN_CFG": "dir::pdn_cfg.tcl",
-  "//": "The art macro has no devices, so LVS cannot match it to anything in the layout.",
-  "LVS_IGNORE_CELLS": ["si_art"],
-  "IGNORE_DISCONNECTED_MODULES": ["si_art", "art"],
-  "ERROR_ON_DISCONNECTED_PINS": false
+  "MAGIC_WRITE_LEF_PINONLY": 1
 }
