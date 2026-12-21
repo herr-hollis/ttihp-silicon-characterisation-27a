@@ -5,8 +5,8 @@ import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import ClockCycles, Timer
 
-OSC_USED = list(range(0, 49)) + [60, 61, 62, 63]   # 49..59 are off; 60..63 also feed the delay line
-OFF_SLOTS = [49, 52, 55, 59]
+OSC_USED = list(range(0, 52)) + [60, 61, 62, 63]   # 52..59 are off; 60..63 also feed the delay line
+OFF_SLOTS = [52, 55, 59]
 
 
 async def reset(dut):
@@ -71,6 +71,8 @@ async def test_every_oscillator_toggles(dut):
     assert abs(counts[34] - counts[1]) <= 2
     # slow reference ring (41 stages) is slower than the 21-stage ring
     assert counts[48] < counts[18] < counts[0]
+    # drive-strength rings (49 inv_1, 50 inv_4, 51 inv_8): in this model a bigger inverter is faster
+    assert counts[49] < counts[50] < counts[51], f"drive-strength rings out of order: {counts[49]}, {counts[50]}, {counts[51]}"
     # delay-line views run the same oscillators as slots 0, 17, 18 and 26
     assert abs(counts[60] - counts[0]) <= 2 and abs(counts[61] - counts[17]) <= 2
     assert abs(counts[62] - counts[18]) <= 2 and abs(counts[63] - counts[26]) <= 2
