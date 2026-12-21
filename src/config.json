@@ -86,6 +86,8 @@
       "lef": ["dir::../macros/si_art.lef"]
     }
   },
+  "//": "Stock PDN script minus its macro grid (the art macro has no power pins).",
+  "PDN_CFG": "dir::pdn_cfg.tcl",
   "IGNORE_DISCONNECTED_MODULES": ["si_art", "art"],
   "ERROR_ON_DISCONNECTED_PINS": false
 }
