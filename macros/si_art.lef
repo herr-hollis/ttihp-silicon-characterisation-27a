@@ -10,7 +10,11 @@ MACRO si_art
   CLASS BLOCK ;
   FOREIGN si_art 0 0 ;
   ORIGIN 0 0 ;
-  SIZE 47.040 BY 30.240 ;
+  SIZE 33.600 BY 22.680 ;
   SYMMETRY X Y ;
+  OBS
+    LAYER Metal4 ;
+      RECT 0 0 33.600 22.680 ;
+  END
 END si_art
 END LIBRARY
