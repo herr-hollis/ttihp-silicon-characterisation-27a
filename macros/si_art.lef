@@ -1,0 +1,16 @@
+# si_art - silicon art macro (no pins)
+VERSION 5.8 ;
+NAMESCASESENSITIVE ON ;
+DIVIDERCHAR "/" ;
+BUSBITCHARS "[]" ;
+UNITS
+  DATABASE MICRONS 1000 ;
+END UNITS
+MACRO si_art
+  CLASS BLOCK ;
+  FOREIGN si_art 0 0 ;
+  ORIGIN 0 0 ;
+  SIZE 47.040 BY 30.240 ;
+  SYMMETRY X Y ;
+END si_art
+END LIBRARY
