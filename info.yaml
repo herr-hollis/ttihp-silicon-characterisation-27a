@@ -3,7 +3,7 @@ project:
   title:        "Silicon Characterisation Project"
   author:       "Hollis Francis"
   discord:      ".mathprofessor"
-  description:  "On-chip bank of 49 oscillators and adder loops with a gated counter and a tapped delay line, plus a heater, aging pair and entropy bit"
+  description:  "On-chip bank of 52 oscillators and adder loops with a gated counter and a tapped delay line, plus a heater, aging pair and entropy bit"
   language:     "Verilog"
   clock_hz:     50000000
 
