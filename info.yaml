@@ -3,7 +3,7 @@ project:
   title:        "Silicon Characterisation Project"
   author:       "Hollis Francis"
   discord:      ".mathprofessor"
-  description:  "On-chip oscillator bank with a gated counter for measuring gate delay, mismatch and adder timing"
+  description:  "On-chip bank of 34 oscillators and adder loops with a gated counter, plus a heater, aging pair and entropy bit"
   language:     "Verilog"
   clock_hz:     50000000
 
@@ -46,10 +46,10 @@ pinout:
   uio[1]: "div_out (output, divided oscillator frequency)"
   uio[2]: "osc_sel[3] (input)"
   uio[3]: "osc_sel[4] (input)"
-  uio[4]: ""
-  uio[5]: ""
-  uio[6]: "jit_bit (output, oscillator 0 sampled on each div_out rising edge)"
-  uio[7]: ""
+  uio[4]: "heat_en (input, 1 = heater rings run)"
+  uio[5]: "stress_en (input, 1 = aging ring A runs even when ring_en = 0)"
+  uio[6]: "trng_bit (output, XOR of rings 0-4 sampled on each div_out rising edge)"
+  uio[7]: "osc_sel[5] (input)"
 
 # Do not change!
 yaml_version: 6
