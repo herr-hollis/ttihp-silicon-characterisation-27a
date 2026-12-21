@@ -88,6 +88,8 @@
   },
   "//": "Stock PDN script minus its macro grid (the art macro has no power pins).",
   "PDN_CFG": "dir::pdn_cfg.tcl",
+  "//": "The art macro has no devices, so LVS cannot match it to anything in the layout.",
+  "LVS_IGNORE_CELLS": ["si_art"],
   "IGNORE_DISCONNECTED_MODULES": ["si_art", "art"],
   "ERROR_ON_DISCONNECTED_PINS": false
 }
