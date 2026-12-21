@@ -73,12 +73,12 @@
   "//": "Only export pin area in LEF (without any connected nets)",
   "MAGIC_WRITE_LEF_PINONLY": 1,
 
-  "//": "Silicon art macro (TopMetal1). Remove these lines and the si_art lines in project.v to undo.",
+  "//": "Silicon art macro (Metal4, between the power straps). Remove these lines and the si_art lines in project.v to undo.",
   "MACROS": {
     "si_art": {
       "instances": {
         "art": {
-          "location": [12.48, 11.34],
+          "location": [26.4, 3.78],
           "orientation": "N"
         }
       },
