@@ -5,7 +5,7 @@ sections. You can also include images in this folder and reference them in the m
 
 ## How it works
 
-The chip measures how fast simple logic runs in silicon. It holds a bank of 49 oscillators and adder loops, plus a tapped delay line that shows the waveform of four of them. Only one is measured at a time, chosen by `osc_sel` (6 bits). The selected oscillator drives a 12-stage divide-by-2 chain and a 16-bit counter. A gate window of 65,536 clock cycles (1.31 ms at 50 MHz) is opened by `gate_start`. When it closes, the count is read from `uo_out`.
+The chip measures how fast simple logic runs in silicon. It holds a bank of 52 oscillators and adder loops, plus a tapped delay line that shows the waveform of four of them. Only one is measured at a time, chosen by `osc_sel` (6 bits). The selected oscillator drives a 12-stage divide-by-2 chain and a 16-bit counter. A gate window of 65,536 clock cycles (1.31 ms at 50 MHz) is opened by `gate_start`. When it closes, the count is read from `uo_out`.
 
 The oscillator frequency is `count x divider / (65,536 / f_clk)`. With the /64 tap, divider = 64. Very fast loops can overflow the 16-bit counter at /64: use a larger divider tap (`div_sel`) for them.
 
@@ -38,7 +38,10 @@ The oscillator frequency is `count x divider / (65,536 / f_clk)`. With the /64 t
 | 46 | 11-stage A22OI ring (used as inverters) |
 | 47 | NAND2 plus 5 AND2 stages (non-inverting) |
 | 48 | slow reference ring (41 stages) |
-| 49 to 59 | off (count stays 0) |
+| 49 | NAND2 plus 10 inverters, every one the library cell `inv_1` (smallest drive) |
+| 50 | NAND2 plus 10 inverters, every one `inv_4` |
+| 51 | NAND2 plus 10 inverters, every one `inv_8` |
+| 52 to 59 | off (count stays 0) |
 | 60 | delay-line view of ring 0 (11-stage inverter ring) |
 | 61 | delay-line view of ring 17 (5-stage inverter ring) |
 | 62 | delay-line view of ring 18 (21-stage inverter ring) |
