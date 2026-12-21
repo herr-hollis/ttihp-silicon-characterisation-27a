@@ -7,7 +7,7 @@
 `timescale 1ns/1fs
 `endif
 // Silicon Characterisation Project, version 2 (pre-silicon).
-// A bank of 34 selectable oscillators and adder loops shares one divider and one gated
+// A bank of 49 selectable oscillators, adder loops and a tapped delay line shares one divider and one gated
 // counter. Every gate is a tiny wrapper module with its own hierarchy, so synthesis
 // cannot merge, resize or constant-fold the loops. The #delays are simulation-only
 // (compiled under COCOTB_SIM) and are NOT silicon numbers.
@@ -117,6 +117,42 @@ module ro_mux2 (input wire s, input wire d0, input wire d1, output wire y);
 `endif
 endmodule
 
+(* keep_hierarchy *)
+module ro_nand4 (input wire A, input wire B, input wire C, input wire D, output wire Y);
+`ifdef COCOTB_SIM
+    assign #0.04 Y = ~(A & B & C & D);
+`else
+    assign Y = ~(A & B & C & D);
+`endif
+endmodule
+
+(* keep_hierarchy *)
+module ro_nor3 (input wire A, input wire B, input wire C, output wire Y);
+`ifdef COCOTB_SIM
+    assign #0.04 Y = ~(A | B | C);
+`else
+    assign Y = ~(A | B | C);
+`endif
+endmodule
+
+(* keep_hierarchy *)
+module ro_xnor2 (input wire A, input wire B, output wire Y);
+`ifdef COCOTB_SIM
+    assign #0.05 Y = ~(A ^ B);
+`else
+    assign Y = ~(A ^ B);
+`endif
+endmodule
+
+(* keep_hierarchy *)
+module ro_a22oi (input wire A1, input wire A2, input wire B1, input wire B2, output wire Y);
+`ifdef COCOTB_SIM
+    assign #0.04 Y = ~((A1 & A2) | (B1 & B2));
+`else
+    assign Y = ~((A1 & A2) | (B1 & B2));
+`endif
+endmodule
+
 // ---------------------------------------------------------------- inverter rings
 // N-stage ring (N odd). KIND 0: NAND2 enable + (N-1) inverters.
 // KIND 1: N NAND2 stages (stage 0 gated by en, others tied high). KIND 2: N NOR2 stages
@@ -221,6 +257,78 @@ module ring_fo3 (
         end
     endgenerate
     assign out = n[N-1];
+endmodule
+
+// More library-cell rings. All have an odd number of inversions, stage 0 gated by en
+// (NOR3 ring: by dis = ~en).
+// KIND 0: 11 x NAND4   KIND 1: 11 x NOR3   KIND 2: NAND2 + 5 x MUX2 (non-inverting)
+// KIND 3: NAND2 + 10 x XNOR2 (as inverters)   KIND 4: 11 x A22OI (as inverters)
+// KIND 5: NAND2 + 5 x AND2 (non-inverting)
+module ring_cell2 #(parameter KIND = 0) (
+    input  wire en,
+    input  wire dis,
+    output wire out
+);
+    localparam N = (KIND == 2 || KIND == 5) ? 6 : 11;
+    wire [N-1:0] n;
+    genvar i;
+    generate
+        for (i = 0; i < N; i = i + 1) begin : g_st
+            wire prev = (i == 0) ? n[N-1] : n[i-1];
+            if (KIND == 0) begin : k0
+                (* keep *) ro_nand4 u (.A(prev), .B((i == 0) ? en : 1'b1), .C(1'b1), .D(1'b1), .Y(n[i]));
+            end else if (KIND == 1) begin : k1
+                (* keep *) ro_nor3 u (.A(prev), .B((i == 0) ? dis : 1'b0), .C(1'b0), .Y(n[i]));
+            end else if (KIND == 2) begin : k2
+                if (i == 0) begin : first
+                    (* keep *) ro_nand2 u (.A(en), .B(prev), .Y(n[i]));
+                end else begin : rest
+                    (* keep *) ro_mux2 u (.s(1'b1), .d0(1'b0), .d1(prev), .y(n[i]));
+                end
+            end else if (KIND == 3) begin : k3
+                if (i == 0) begin : first
+                    (* keep *) ro_nand2 u (.A(en), .B(prev), .Y(n[i]));
+                end else begin : rest
+                    (* keep *) ro_xnor2 u (.A(prev), .B(1'b0), .Y(n[i]));
+                end
+            end else if (KIND == 4) begin : k4
+                (* keep *) ro_a22oi u (.A1(prev), .A2((i == 0) ? en : 1'b1), .B1(1'b0), .B2(1'b0), .Y(n[i]));
+            end else begin : k5
+                if (i == 0) begin : first
+                    (* keep *) ro_nand2 u (.A(en), .B(prev), .Y(n[i]));
+                end else begin : rest
+                    (* keep *) ro_and2 u (.A(prev), .B(1'b1), .Y(n[i]));
+                end
+            end
+        end
+    endgenerate
+    assign out = n[N-1];
+endmodule
+
+// Tapped delay line with a snapshot register. The oscillator edge train enters a chain of
+// N inverters; every tap is sampled on one clk edge (cap = 1) and held. Tap i is delayed by
+// (i+1) inverter delays; odd inversion counts are undone so snap[i] has the input's polarity.
+// The pattern of transitions in snap shows the oscillator period and phase in units of one
+// inverter delay (period jitter from many snapshots). The sampling clk is asynchronous to
+// the oscillator, so a snapshot can be metastable at one tap: take many and use statistics.
+module tdl #(parameter N = 24) (
+    input  wire         clk,
+    input  wire         rst_n,
+    input  wire         cap,
+    input  wire         in,
+    output reg  [N-1:0] snap
+);
+    wire [N-1:0] t;
+    genvar i;
+    generate
+        for (i = 0; i < N; i = i + 1) begin : g_t
+            (* keep *) ro_inv u (.A((i == 0) ? in : t[i-1]), .Y(t[i]));
+        end
+    endgenerate
+    localparam [N-1:0] POL = {(N/2){2'b01}};
+    always @(posedge clk or negedge rst_n)
+        if (!rst_n)   snap <= {N{1'b0}};
+        else if (cap) snap <= t ^ POL;
 endmodule
 
 // ---------------------------------------------------------------- adders
@@ -497,13 +605,20 @@ endmodule
 // 23: ripple 16 loop    24: carry-skip 8  25: Brent-Kung 8    26: Kogge-Stone 8
 // 27: aging ring A (stress ring)          28: aging ring B (reference)
 // 29: NAND3 ring        30: AOI ring      31: XOR ring        32: buffer-chain ring
-// 33: fanout-3 loaded ring                34-63: off (0)
+// 33: fanout-3 loaded ring
+// 34-41: 8 more identical rings (mismatch array, with slots 1-16: 24 rings in all)
+// 42: NAND4 ring  43: NOR3 ring  44: MUX2 chain ring  45: XNOR2 ring  46: A22OI ring
+// 47: AND2 chain ring   48: slow reference ring (41 stages)   49-59: off (0)
+// 60-63: tapped-delay-line view (osc_sel[5:2] = 1111): the measured oscillator also feeds
+//        the delay line and a snapshot is read out instead of the count.
+//        60: ring 11 inv   61: ring 5   62: ring 21   63: Kogge-Stone 8 loop
 module osc_bank (
     input  wire        en,
     input  wire        stress_en,
     input  wire [5:0]  osc_sel,
     output wire [4:0]  raw,
-    output wire        sel_out
+    output wire        sel_out,
+    output wire        tdl_in
 );
     wire dis = ~en;
     wire [63:0] o;
@@ -532,9 +647,24 @@ module osc_bank (
     ring_cell #(.KIND(2)) u_rxo (.en(en), .out(o[31]));
     ring_cell #(.KIND(3)) u_rbf (.en(en), .out(o[32]));
     ring_fo3  u_rfo (.en(en), .out(o[33]));
-    assign o[63:34] = 30'b0;
+    genvar k;
+    generate
+        for (k = 0; k < 8; k = k + 1) begin : g_mm2
+            ring_n #(.N(11), .KIND(0)) u (.en(en), .dis(dis), .out(o[34 + k]));
+        end
+        for (k = 0; k < 6; k = k + 1) begin : g_c2
+            ring_cell2 #(.KIND(k)) u (.en(en), .dis(dis), .out(o[42 + k]));
+        end
+    endgenerate
+    ring_n #(.N(41), .KIND(0)) u_slow (.en(en), .dis(dis), .out(o[48]));
+    assign o[59:49] = 11'b0;
+    assign o[60] = o[0];
+    assign o[61] = o[17];
+    assign o[62] = o[18];
+    assign o[63] = o[26];
     assign raw = o[4:0];
     assign sel_out = o[osc_sel];
+    assign tdl_in = sel_out & (&osc_sel[5:2]);
 endmodule
 
 // ---------------------------------------------------------------- divider and counter
@@ -570,9 +700,10 @@ module si_core #(parameter GATE_CYCLES = 65536, parameter N_HEAT = 20) (
     output wire       trng_bit      // XOR of rings 0-4 sampled on each div_out rising edge
 );
     wire osc_out;
+    wire tdl_in;
     wire [4:0] raw;
     osc_bank u_bank (.en(ring_en), .stress_en(stress_en), .osc_sel(osc_sel), .raw(raw),
-                     .sel_out(osc_out));
+                     .sel_out(osc_out), .tdl_in(tdl_in));
 
     heater #(.N(N_HEAT)) u_heat (.en(heat_en));
 
@@ -649,7 +780,22 @@ module si_core #(parameter GATE_CYCLES = 65536, parameter N_HEAT = 20) (
         if (!cnt_rst_n) cnt <= 16'd0;
         else if (g2)    cnt <= cnt + 16'd1;
 
-    assign data      = byte_sel ? cnt[15:8] : cnt[7:0];
+    // ---- tapped-delay-line snapshot (osc_sel 60-63): captured once per measurement ----
+    wire        tdl_cap  = (state == S_CLR) && (tcnt == 17'd3);
+    wire [23:0] snap;
+    tdl #(.N(24)) u_tdl (.clk(clk), .rst_n(rst_n), .cap(tdl_cap), .in(tdl_in), .snap(snap));
+    wire        tdl_mode = &osc_sel[5:2];
+    reg  [7:0]  snap_byte;
+    always @(*) begin
+        case ({div_sel, byte_sel})
+            3'd0:    snap_byte = snap[7:0];
+            3'd1:    snap_byte = snap[15:8];
+            3'd2:    snap_byte = snap[23:16];
+            default: snap_byte = 8'd0;
+        endcase
+    end
+
+    assign data      = tdl_mode ? snap_byte : (byte_sel ? cnt[15:8] : cnt[7:0]);
     assign gate_done = done;
 endmodule
 `default_nettype wire
