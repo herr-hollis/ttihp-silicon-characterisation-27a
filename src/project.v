@@ -20,34 +20,29 @@ module tt_um_herrhollis_si_characterisation (
     input  wire       clk,      // clock
     input  wire       rst_n     // reset_n - low to reset
 );
-    wire       div_out;
-    wire       gate_done;
-    wire       trng_bit;
+    wire       done, osc_mon, miss, audio;
     wire [7:0] data;
 
     si_core core (
-        .clk       (clk),
-        .rst_n     (rst_n),
-        .gate_start(ui_in[0]),
-        .ring_en   (ui_in[1]),
-        .div_sel   (ui_in[3:2]),
-        .byte_sel  (ui_in[4]),
-        .osc_sel   ({uio_in[7], uio_in[3:2], ui_in[7:5]}),
-        .heat_en   (uio_in[4]),
-        .stress_en (uio_in[5]),
-        .data      (data),
-        .gate_done (gate_done),
-        .div_out   (div_out),
-        .trng_bit  (trng_bit)
+        .clk    (clk),
+        .rst_n  (rst_n),
+        .din    (ui_in),
+        .addr   (uio_in[4:2]),
+        .wr     (uio_in[5]),
+        .data   (data),
+        .done   (done),
+        .osc_mon(osc_mon),
+        .audio  (audio),
+        .miss   (miss)
     );
 
     (* keep *)
     si_art art();
 
     assign uo_out  = data;
-    assign uio_out = {1'b0, trng_bit, 4'b0000, div_out, gate_done};
-    assign uio_oe  = 8'b01000011;
+    assign uio_out = {audio, miss, 4'b0000, osc_mon, done};
+    assign uio_oe  = 8'b11000011;
 
     // unused inputs
-    wire _unused = &{ena, uio_in[6], uio_in[1:0], 1'b0};
+    wire _unused = &{ena, uio_in[7:6], uio_in[1:0], 1'b0};
 endmodule

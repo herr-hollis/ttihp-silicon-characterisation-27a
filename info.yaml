@@ -1,9 +1,9 @@
 # Tiny Tapeout project information
 project:
-  title:        "Silicon Characterisation Project"
+  title:        "On-Chip Oscilloscope with Adaptive Clocking in 130 nm CMOS"
   author:       "Hollis Francis"
   discord:      ".mathprofessor"
-  description:  "On-chip bank of 52 oscillators and adder loops with a gated counter and a tapped delay line, plus a heater, aging pair and entropy bit"
+  description:  "Built to trace its own supply droop in steps of about 0.4 ns, show the timing failure it causes and rescue it, pull 64 ring oscillators into step and time 13 kinds of gates and 7 adders"
   language:     "Verilog"
   clock_hz:     50000000
 
@@ -17,39 +17,42 @@ project:
   # Source files must be in ./src and you must list each source file separately, one per line.
   source_files:
     - "project.v"
+    - "cells.v"
+    - "rings.v"
+    - "adders.v"
     - "si_core.v"
 
 # The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
 pinout:
   # Inputs
-  ui[0]: "gate_start (rising edge starts a measurement)"
-  ui[1]: "ring_en (1 = oscillators enabled)"
-  ui[2]: "div_sel[0]"
-  ui[3]: "div_sel[1]"
-  ui[4]: "byte_sel (0 = count low byte, 1 = count high byte)"
-  ui[5]: "osc_sel[0]"
-  ui[6]: "osc_sel[1]"
-  ui[7]: "osc_sel[2]"
+  ui[0]: "data in 0"
+  ui[1]: "data in 1"
+  ui[2]: "data in 2"
+  ui[3]: "data in 3"
+  ui[4]: "data in 4"
+  ui[5]: "data in 5"
+  ui[6]: "data in 6"
+  ui[7]: "data in 7"
 
   # Outputs
-  uo[0]: "count[0] (or count[8] when byte_sel = 1; delay-line snapshot in slots 60-63)"
-  uo[1]: "count[1] (or count[9])"
-  uo[2]: "count[2] (or count[10])"
-  uo[3]: "count[3] (or count[11])"
-  uo[4]: "count[4] (or count[12])"
-  uo[5]: "count[5] (or count[13])"
-  uo[6]: "count[6] (or count[14])"
-  uo[7]: "count[7] (or count[15])"
+  uo[0]: "data out 0"
+  uo[1]: "data out 1"
+  uo[2]: "data out 2"
+  uo[3]: "data out 3"
+  uo[4]: "data out 4"
+  uo[5]: "data out 5"
+  uo[6]: "data out 6"
+  uo[7]: "data out 7"
 
   # Bidirectional pins
-  uio[0]: "gate_done (output)"
-  uio[1]: "div_out (output, divided oscillator frequency)"
-  uio[2]: "osc_sel[3] (input)"
-  uio[3]: "osc_sel[4] (input)"
-  uio[4]: "heat_en (input, 1 = heater rings run)"
-  uio[5]: "stress_en (input, 1 = aging ring A runs even when ring_en = 0)"
-  uio[6]: "trng_bit (output, XOR of rings 0-4 sampled on each div_out rising edge)"
-  uio[7]: "osc_sel[5] (input)"
+  uio[0]: "done (output, 1 = measurement finished)"
+  uio[1]: "ring / 256 (output, for a frequency counter)"
+  uio[2]: "address 0 (input)"
+  uio[3]: "address 1 (input)"
+  uio[4]: "address 2 (input)"
+  uio[5]: "write (input, rising edge stores data in)"
+  uio[6]: "late (output, the last path test missed its deadline)"
+  uio[7]: "sound (output, ring / 2^21, for the audio Pmod)"
 
 # Do not change!
 yaml_version: 6

@@ -1,0 +1,43 @@
+[*]
+[*] Tiny Tapeout demo view: open with  gtkwave tb.vcd showcase.gtkw
+[*]
+[dumpfile] "tb.vcd"
+[savefile] "showcase.gtkw"
+[timestart] 0
+[size] 1400 760
+[pos] -1 -1
+*-30.500000 0 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[treeopen] tb.
+[sst_width] 180
+[signals_width] 170
+[sst_expanded] 1
+[sst_vpaned_height] 200
+@820
+tb.act[79:0]
+@28
+tb.crowd_on
+@88020
+tb.supply_mV
+@20000
+-
+-
+-
+-
+-
+@28
+tb.late
+tb.rescue
+tb.link
+@200
+-crowd rings 0 to 7
+@28
+(7)tb.ring[7:0]
+(6)tb.ring[7:0]
+(5)tb.ring[7:0]
+(4)tb.ring[7:0]
+(3)tb.ring[7:0]
+(2)tb.ring[7:0]
+(1)tb.ring[7:0]
+(0)tb.ring[7:0]
+[pattern_trace] 1
+[pattern_trace] 0

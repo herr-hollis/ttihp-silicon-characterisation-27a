@@ -1,42 +1,83 @@
-![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg) ![](../../workflows/fpga/badge.svg)
+![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg)
 
-# Tiny Tapeout Verilog Project Template
+# On-Chip Oscilloscope with Adaptive Clocking in 130 nm CMOS
 
-- [Read the documentation for project](docs/info.md)
+**A chip in one Tiny Tapeout tile that watches its own power supply and rescues a signal when the supply droops.**
 
-## What is Tiny Tapeout?
+When many gates switch at once, the supply voltage inside a chip droops for a few nanoseconds. Gates get slower, and a signal can miss its deadline. Processors spend real effort on this problem. This chip makes such a droop on purpose and lets you:
 
-Tiny Tapeout is an educational project that aims to make it easier and cheaper than ever to get your digital and analog designs manufactured on a real chip.
+1. **See it.** The chip traces its own supply droop, moving in steps of about 0.4 ns.
+2. **Break it.** The droop makes a signal arrive too late.
+3. **Rescue it.** An early-warning path feels the droop and the chip gives the signal more time.
+4. **Lock it.** 64 ring oscillators run at 64 different speeds. One bit links them, and all 64 run at one speed.
 
-To learn more and get started, visit https://tinytapeout.com.
+You can also hear every kind of gate as a tone. All its circuits are standard logic cells, designed with open-source tools, on the open IHP SG13CMOS5L 130 nm CMOS process.
 
-## Set up your Verilog project
+> **Status: pre-silicon.** The design is simulated and not yet manufactured. No number in this repository is a chip measurement.
 
-1. Add your Verilog files to the `src` folder.
-2. Edit the [info.yaml](info.yaml) and update information about your project, paying special attention to the `source_files` and `top_module` properties. If you are upgrading an existing Tiny Tapeout project, check out our [online info.yaml migration tool](https://tinytapeout.github.io/tt-yaml-upgrade-tool/).
-3. Edit [docs/info.md](docs/info.md) and add a description of your project.
-4. Adapt the testbench to your design. See [test/README.md](test/README.md) for more information.
+## What is inside
 
-The GitHub action will automatically build the ASIC files using [LibreLane](https://www.zerotoasiccourse.com/terminology/librelane/).
+| Block | What it does |
+|---|---|
+| 64 crowd rings | together: a load for the supply, and with the link on, 64 oscillators in step. One at a time: the effect of wiring and of random differences between transistors |
+| 27 other rings and adder loops | speed of 12 more cell types, 3 inverter sizes, fanout, stage count, and 7 adders of 5 kinds (ripple and Kogge-Stone at 8 and 16 bits) |
+| Supply scope | counts a ring during one clock cycle in every 32 while a delay line shifts the start of the load |
+| Path test and reflex | checks whether an edge arrives within one clock period, with a warning path and extra time on demand |
+| Counter | 24 bits, one count per two ring cycles. One count is about 1 part in a million for the reference ring at 50 MHz |
+| Sound output | ring frequency divided by 2,097,152 on `uio[7]` |
 
-## Enable GitHub actions to build the results page
+Pins, registers and the list of rings are in [docs/info.md](docs/info.md).
 
-- [Enabling GitHub Pages](https://tinytapeout.com/faq/#my-github-action-is-failing-on-the-pages-part)
+## See the demo without a chip
 
-## Resources
+With Icarus Verilog, cocotb and GTKWave:
 
-- [FAQ](https://tinytapeout.com/faq/)
-- [Digital design lessons](https://tinytapeout.com/digital_design/)
-- [Learn how semiconductors work](https://tinytapeout.com/siliwiz/)
-- [Join the community](https://tinytapeout.com/discord)
-- [Build your design locally](https://www.tinytapeout.com/guides/local-hardening/)
+    cd test
+    pip install -r requirements.txt
+    make SHOW=yes
+    gtkwave tb.vcd showcase.gtkw
 
-## What next?
+One screen shows the droop, the late signal, the rescue and the rings. Click into the part `APART` or `IN STEP` and zoom in to see eight rings drift apart or run in step. Gate delays and the supply in this simulation are assumptions.
 
-- [Submit your design to the next shuttle](https://app.tinytapeout.com/).
-- Edit [this README](README.md) and explain your design, how it works, and how to test it.
-- Share your project on your social network of choice:
-  - LinkedIn [#tinytapeout](https://www.linkedin.com/search/results/content/?keywords=%23tinytapeout) [@TinyTapeout](https://www.linkedin.com/company/100708654/)
-  - Mastodon [#tinytapeout](https://chaos.social/tags/tinytapeout) [@matthewvenn](https://chaos.social/@matthewvenn)
-  - X (formerly Twitter) [#tinytapeout](https://twitter.com/hashtag/tinytapeout) [@tinytapeout](https://twitter.com/tinytapeout)
-  - Bluesky [@tinytapeout.com](https://bsky.app/profile/tinytapeout.com)
+`python3 board/virtual_chip.py` runs the script for the real demo board against a pretend chip. Its numbers come from a model.
+
+## Run the tests
+
+    cd test
+    make
+
+The tests simulate the complete chip: every ring alone, crowd size, link, supply scope, delay line, path test, reflex, sound output and the script for the demo board. After layout, GitHub repeats the main checks on the netlist of the finished chip. The transistor-level check is in [sim/supply_sim.py](sim/supply_sim.py) and runs in IIC-OSIC-TOOLS.
+
+## When you have a board from this shuttle
+
+Every board of the shuttle carries this tile, so you can measure your own chip:
+
+1. Copy the script to the board: `mpremote cp board/oscilloscope.py :`
+2. Open the [Tiny Tapeout Commander](https://commander.tinytapeout.com), connect, and open the REPL tab.
+3. Type
+
+       import oscilloscope as s
+       c = s.connect()
+       s.in_step(c)
+       s.id_card(c)
+
+`id_card` prints the speeds of your chip on two lines. Please post them in an issue. The wiring of the 64 rings is the same on every chip, so it cancels when two chips are compared, and what remains are the random differences between transistors.
+
+## Background and related work
+
+- AMD engineers described a clock that adapts to supply droop in the 28 nm Steamroller processor: A. Grenat and others, ISSCC 2014 ([doi:10.1109/ISSCC.2014.6757358](https://doi.org/10.1109/ISSCC.2014.6757358)), and K. Wilcox and others, IEEE Journal of Solid-State Circuits, 2015 ([doi:10.1109/JSSC.2014.2357428](https://doi.org/10.1109/JSSC.2014.2357428)). The reflex here is a one-path model of that idea.
+- On-chip oscilloscopes are an established idea. Y. Zheng and K. L. Shepard built sampling oscilloscopes into a chip in 2003 ([doi:10.1109/TVLSI.2003.812313](https://doi.org/10.1109/TVLSI.2003.812313)). S. Pant and D. Blaauw measured supply noise with a digital on-chip oscilloscope that samples a repeated event, in 0.13 µm CMOS, in 2008 ([doi:10.1109/ESSCIRC.2008.4681810](https://doi.org/10.1109/ESSCIRC.2008.4681810)). Y. Ogasahara and others captured supply-noise waveforms with a gated ring oscillator made of standard cells in 2009 ([doi:10.1109/JSSC.2009.2020192](https://doi.org/10.1109/JSSC.2009.2020192)). T. Uezono and others rebuilt a supply waveform from a time-sliced ring oscillator in 2010 ([doi:10.1587/transele.E93.C.324](https://doi.org/10.1587/transele.E93.C.324)).
+- [rcyaon/droop-detector](https://github.com/rcyaon/droop-detector) senses supply sag with a ring oscillator on a Tiny Tapeout SKY130 tile.
+
+## Files
+
+| Folder | Content |
+|---|---|
+| `src/` | the chip: gate wrappers, rings, adders, core and top module |
+| `test/` | RTL tests with a simple supply model, the demo for GTKWave, and a gate-level test of the finished layout |
+| `board/` | script for the demo board and the pretend chip |
+| `sim/` | transistor-level simulation of the supply, the read-out, the crowd and the link |
+| `docs/` | datasheet |
+| `macros/` | silicon art |
+
+Made by Hollis Francis. License: Apache 2.0.

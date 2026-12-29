@@ -1,85 +1,94 @@
 <!---
+
 This file is used to generate your project datasheet. Please fill in the information below and delete any unused
-sections. You can also include images in this folder and reference them in the markdown.
+sections.
+
+You can also include images in this folder and reference them in the markdown. Each image must be less than
+512 kb in size, and the combined size of all images must be less than 1 MB.
 -->
 
 ## How it works
 
-The chip measures how fast simple logic runs in silicon. It holds a bank of 52 oscillators and adder loops, plus a tapped delay line that shows the waveform of four of them. Only one is measured at a time, chosen by `osc_sel` (6 bits). The selected oscillator drives a 12-stage divide-by-2 chain and a 16-bit counter. A gate window of 65,536 clock cycles (1.31 ms at 50 MHz) is opened by `gate_start`. When it closes, the count is read from `uo_out`.
+Logic gates slow down when their supply voltage droops, and the supply droops when many gates switch at once. This chip makes such a droop on purpose, watches it, shows the failure it can cause, and prevents that failure. It also pulls 64 ring oscillators into step. Everything is built from standard logic cells.
 
-The oscillator frequency is `count x divider / (65,536 / f_clk)`. With the /64 tap, divider = 64. Very fast loops can overflow the 16-bit counter at /64: use a larger divider tap (`div_sel`) for them.
+This is a pre-silicon design. No chip has been measured yet, and every number below comes from simulation or is an estimate.
 
-| osc_sel | Oscillator |
+**The rings.** A ring oscillator is a loop of gates that chases its own signal, so its frequency shows how fast its gates are. The chip holds 92 of them. One is selected with `sel`, and only that one runs. It is divided by 2 and counted during 65,536 clock cycles (1.31 ms at 50 MHz):
+
+`frequency = 2 x count x f_clk / 65,536`
+
+| sel | Oscillator |
 |---|---|
-| 0 | 11-stage inverter ring (reference) |
-| 1 to 16 | 16 identical 11-stage inverter rings (mismatch array: differences show random variation across the die) |
-| 34 to 41 | 8 more identical 11-stage inverter rings (the mismatch array has 24 rings in all) |
-| 17 | 5-stage inverter ring |
-| 18 | 21-stage inverter ring (rings 17, 0 and 18 give the delay per stage from the frequency versus stage count) |
-| 19 | 11-stage NAND2 ring |
-| 20 | 11-stage NOR2 ring |
-| 21 | 8-bit ripple-carry adder, carry-in to carry-out loop |
-| 22 | 8-bit carry-select adder, carry-in to carry-out loop |
-| 23 | 16-bit ripple-carry adder, lowest operand bit to carry-out loop |
-| 24 | 8-bit carry-skip adder, same loop |
-| 25 | 8-bit Brent-Kung adder, same loop |
-| 26 | 8-bit Kogge-Stone adder, same loop |
-| 27 | aging ring A (11-stage inverter ring, also runs on `stress_en`) |
-| 28 | aging ring B (identical, runs only when `ring_en` = 1) |
-| 29 | 11-stage NAND3 ring |
-| 30 | 11-stage AND-OR-INVERT ring |
-| 31 | NAND2 plus 10 XOR2 stages used as inverters |
-| 32 | NAND2 plus 5 buffers |
-| 33 | 11-stage inverter ring with a fanout of 3 on every stage |
-| 42 | 11-stage NAND4 ring |
-| 43 | 11-stage NOR3 ring |
-| 44 | NAND2 plus 5 MUX2 stages (non-inverting) |
-| 45 | NAND2 plus 10 XNOR2 stages used as inverters |
-| 46 | 11-stage A22OI ring (used as inverters) |
-| 47 | NAND2 plus 5 AND2 stages (non-inverting) |
-| 48 | slow reference ring (41 stages) |
-| 49 | NAND2 plus 10 inverters, every one the library cell `inv_1` (smallest drive) |
-| 50 | NAND2 plus 10 inverters, every one `inv_4` |
-| 51 | NAND2 plus 10 inverters, every one `inv_8` |
-| 52 to 59 | off (count stays 0) |
-| 60 | delay-line view of ring 0 (11-stage inverter ring) |
-| 61 | delay-line view of ring 17 (5-stage inverter ring) |
-| 62 | delay-line view of ring 18 (21-stage inverter ring) |
-| 63 | delay-line view of loop 26 (Kogge-Stone 8) |
+| 0 to 63 | the crowd: 64 rings of 1 NAND2, 1 link gate (OR-AND-INVERT) and 9 inverters |
+| 64, 65, 66 | inverter rings with 5, 21 and 41 stages |
+| 67 to 72 | rings of NAND2, NOR2, NAND3, AND-OR-INVERT, XOR2 and buffer cells |
+| 73 | inverter ring with a fanout of 3 |
+| 74 to 79 | rings of NAND4, NOR3, MUX2, XNOR2, A22OI and AND2 cells |
+| 80, 81, 82 | rings of small (`inv_1`), medium (`inv_4`) and large (`inv_8`) inverters |
+| 83 to 88 | six adders closed into loops through their carry: ripple 8, carry-select 8, ripple 16, carry-skip 8, Brent-Kung 8, Kogge-Stone 8 |
+| 89 | the delay line, closed into a ring to measure its own steps |
+| 90 | 16-bit Kogge-Stone adder in the same kind of loop |
+| 91 | the reference ring: 1 NAND2 and 10 inverters |
+| 92 to 127 | nothing runs, the count stays 0 |
 
-Loops 23 to 26 hold one operand input of the adder at the loop signal and the others at constants (b = 0, carry-in = 1, other bits 1), so the signal runs through the whole carry structure. A NAND gate with the enable feeds the carry out back to the input: one inversion, so the loop oscillates at about twice the carry delay. Loops 21 and 22 start at the carry-in instead. All adders are complete adders (sum and carry out) and are checked exhaustively in simulation.
+**The crowd.** The 64 crowd rings have the same gates, but the layout tool wires each one differently. This makes them differ by about 2 % (estimated from the extracted wires of an earlier layout), the same way on every chip. Random differences between transistors add about 0.5 % (simulated), different on every chip. Switched on together, in steps of 8, the rings load the supply. Eight extra rings with large inverters (`heavy`) load it further. My estimate is about 11 mA for the crowd and 3 mA for the heavy rings.
 
-**Delay-line view (slots 60 to 63).** In these slots the selected oscillator also feeds a chain of 24 inverters. Every tap is sampled once on a clock edge during the clear phase of each measurement (about 7 clock cycles after `gate_start`) and held. After `gate_done`, read the 24-bit snapshot from `uo_out` as three bytes, selected by `{div_sel, byte_sel}` = 0 (taps 0 to 7), 1 (taps 8 to 15) and 2 (taps 16 to 23). The pattern of transitions shows the oscillator period and phase in units of one inverter delay. The sampling clock is not locked to the oscillator, so each snapshot catches a random phase: repeat the measurement hundreds of times and use the spread of the transition spacing as a period-jitter estimate. A snapshot can be wrong at one tap if a transition arrives right at the sampling edge. In these slots the count is not readable (the same oscillators can be counted in slots 0, 17, 18 and 26). Outside slots 60 to 63 the chain is held still.
+**The link.** With `link` = 1 each crowd ring listens to its neighbour: its link gate falls when the later of the two edges arrives and rises when the earlier one arrives. That pulls the edges together in every cycle, so all rings that run together settle at one common speed. Set `link` while the rings are at rest, then start them. With `link` = 0 the gate is a plain inverter and every ring keeps its own speed. In a simple model of 64 rings the link still held when one ring was 40 % slower than the rest.
 
-**Heater.** With `heat_en` = 1, 20 extra free-running inverter rings run and dissipate power. It warms the die locally, so nearby ring frequencies fall. How much it warms is not known before measurement.
+**The supply scope.** With `pulse` = 1 the crowd is off for 16 clock cycles and on for 16, over and over, as long as a measurement runs. With `win` = 1 the selected ring is counted only during clock cycle `k` of every 32, so the count gives its average speed in that one cycle. The crowd is told to start when window 16 opens. A delay line moves that start by `tap` steps of about 0.4 ns. Reading the count for each step and taking differences gives the supply voltage against time, much finer than the clock allows. Use a sensor ring that is not in the crowd, for example 64.
 
-**Aging pair.** Ring A runs whenever `ring_en` or `stress_en` is 1. Ring B runs only when `ring_en` is 1. Leave `stress_en` high for days, measure both rings with `ring_en` = 1, and compare their frequencies over time.
+**The path test.** With `path` = 1 an edge is sent through the same delay line and must arrive within one clock period. If it is late, `uio[6]` goes high, and the ring is counted only while the last edge was late. The count divided by the count of a normal measurement is the share of late edges. A crowd slows the path, so a path that just works alone can fail when the crowd starts.
 
-**Entropy bit.** `trng_bit` (`uio[6]`) captures the XOR of the raw outputs of rings 0 to 4 on each rising edge of `div_out`. Record it on every rising edge of `div_out` (use `div_sel` = 3 for a slow tap). Do not run the heater during entropy tests. Randomness is not known before measurement and needs standard randomness tests.
+**The reflex.** A second path that is one delay step longer fails first and gives an early warning. With `reflex` = 1 a warning makes the next edges get three more delay steps before they are checked, until the warning stops. This is a one-path model of adaptive clocking, a method that processors use against supply dips.
 
-All gates are wrapped so synthesis cannot merge or simplify them. This is a pre-silicon design: no chip measurements exist yet.
+**The sound.** With `free` = 1 the counter never stops and `uio[7]` carries the ring frequency divided by 2,097,152, an audible tone. A crowd makes the pitch sag.
 
-## Expected frequency (simulation only)
+**Registers.** Put the address on `uio[4:2]` and the data on `ui[7:0]`, then raise `uio[5]`.
 
-These numbers come from ngspice on the IHP SG13CMOS5L cell models, for the 11-stage inverter ring (NAND2 enable and 10 inverters) loaded by the first divider flop. Wiring and placement capacitance are not included, so the chip will run slower. They are simulation, not chip measurements. The other loops have no transistor-level simulation yet.
+| Address | Bits |
+|---|---|
+| 0 | `[7]` on, `[6:0]` sel |
+| 1 | `[7]` pulse, `[6]` free, `[5]` link, `[4]` heavy, `[3:0]` crowd size in groups of 8 rings (0 to 8) |
+| 2 | `[7]` reflex, `[6]` path, `[5:0]` tap |
+| 3 | `[7]` win, `[4:0]` k |
+| 4 to 7 | start a measurement (data ignored) |
 
-| Corner | -40 C | 27 C | 125 C |
-|---|---|---|---|
-| tt | 1.874 GHz | 1.844 GHz | 1.790 GHz |
-| ss | 1.559 GHz | 1.519 GHz | 1.472 GHz |
-| ff | 2.292 GHz | 2.254 GHz | 2.175 GHz |
+`uo[7:0]` shows count bits 7:0, 15:8 and 23:16 at addresses 0, 1 and 2, and the ID `0x53` at address 3. After reset everything is off.
 
-At the /64 tap the expected count for this ring is about 30,000 (ss, 125 C) to 47,000 (ff, -40 C), inside the 16-bit counter limit of 65,535. The typical (tt, 27 C) count is about 37,800.
+**Expected speeds.** From ngspice with the IHP SG13CMOS5L models and the extracted layout of the previous version of this chip. The range covers slow to fast transistors, 1.08 to 1.32 V and -40 to 125 C. Simulation, not measurement. The crowd rings are slower than the reference ring because their link gate is weaker.
+
+| sel | Ring | Typical (GHz) | Range (GHz) | Tone (Hz) |
+|---|---|---|---|---|
+| 91 | inverter, 11 stages (reference) | 1.265 | 0.794 to 1.902 | 603 |
+| 64 | inverter, 5 stages | 2.434 | 1.529 to 3.649 | 1161 |
+| 65 | inverter, 21 stages | 0.732 | 0.461 to 1.098 | 349 |
+| 67 | NAND2 | 0.940 | 0.581 to 1.399 | 448 |
+| 68 | NOR2 | 0.759 | 0.475 to 1.165 | 362 |
+| 69 | NAND3 | 0.554 | 0.342 to 0.826 | 264 |
+| 70 | AND-OR-INVERT | 0.577 | 0.364 to 0.868 | 275 |
+| 71 | XOR2 | 0.419 | 0.263 to 0.635 | 200 |
+| 72 | buffer | 1.153 | 0.716 to 1.758 | 550 |
+| 73 | inverter, fanout 3 | 0.631 | 0.403 to 0.938 | 301 |
+
+**Limits.** The scope sees the supply of this tile only, averaged over the ring. The delay line shares the supply, so the time axis stretches slightly during a droop. Millivolts are calculated from the simulated sensitivity of the ring (about 1.8 per volt) and should be calibrated with a known supply. Change `tap` for ring 89 only while the ring is off, because a change on the run can leave several edges in the loop.
 
 ## How to test
 
-1. Reset with `rst_n` low, then high. Set `osc_sel` on `ui[7:5]`, `uio[3:2]` and `uio[7]`, set `ring_en` = 1, and pick `div_sel`.
-2. Pulse `gate_start` (`ui[0]`) high then low. About 1.4 ms later `gate_done` (`uio[0]`) goes high.
-3. Read `uo_out` with `byte_sel` = 0 (low byte), then with `byte_sel` = 1 (high byte). Count = high x 256 + low.
-4. Repeat for each oscillator, and at different temperatures and supply voltages.
+With the Tiny Tapeout demo board, copy `board/oscilloscope.py` to it (`mpremote cp board/oscilloscope.py :`), open the REPL tab of the Tiny Tapeout Commander and type:
 
-Pins: `heat_en` is `uio[4]`, `stress_en` is `uio[5]`, `trng_bit` is `uio[6]`.
+    import oscilloscope as s
+    c = s.connect()
+    s.gates(c)            # speed of every kind of gate
+    s.droop(c)            # the supply droop when the crowd starts
+    s.breaking_point(c)   # which paths are late, without and with the reflex
+    s.in_step(c)          # 64 rings with 64 speeds, then linked: one speed
+    s.id_card(c)          # the speeds of your chip, to compare with other boards
+    s.sing(c)             # every gate as a tone
+
+By hand: at address 3 the output is `0x53`, which looks like a question mark on the 7-segment display. Write `0xDB` to address 0 (reference ring on), write anything to address 4, wait until `uio[0]` is high and read addresses 0, 1 and 2. At 50 MHz the count should be near 829,000 for a typical chip.
+
+Without a chip: `make SHOW=yes` in `test` simulates the demo and `gtkwave tb.vcd showcase.gtkw` shows it. `python3 board/virtual_chip.py` runs the board script against a pretend chip.
 
 ## External hardware
 
-None needed. A microcontroller (for example the RP2040 on the Tiny Tapeout demo board) can drive the pins and read the count.
+None needed. The Tiny Tapeout Audio Pmod on the bidirectional port plays the sound output (`uio[7]`).
