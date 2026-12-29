@@ -33,16 +33,18 @@ STD = os.environ.get("PVT_STDCELL", PDK + "/libs.ref/sg13cmos5l_stdcell/spice/sg
 NGSPICE = os.environ.get("NGSPICE", "ngspice")
 WORK = "supply_work"
 ENV = dict(os.environ, OMP_NUM_THREADS="1", OMP_WAIT_POLICY="PASSIVE")
-LAYOUT_GHZ = 1.265          # INV-11 with extracted layout, typical, 1.20 V, 27 C (results_post.csv)
+LAYOUT_GHZ = 1.425          # INV-11, typical, 1.20 V, 27 C: simulated with the extracted layout of the previous version
+                            # (1.265), scaled for the shorter wires of the hand-placed rings
 C_NODE = 4.0                # fF of wiring per ring node, first guess
+C_FAST = 4.4                # more wiring per node of the fastest ring: its gates are set apart on purpose
 C_TREE = 8.0                # fF of wiring per node of the read-out gates
 SWITCH = "sg13_lv_pmos w=1912.5u l=0.2u ng=255 m=1"
 SWITCH_8 = "sg13_lv_pmos w=240u l=0.2u ng=32 m=1"          # one eighth
 # mismatch of the 8 crowd rings, in units of its standard deviation: evenly spaced parts of a bell curve
 QUANTILES = [-0.16, 0.89, -1.53, 0.49, -0.49, 1.53, 0.16, -0.89]
-# the rings have the same gates but not the same wires: extra fF of 8 typical crowd rings against the
-# shortest one, from the wire lengths of a test layout of this chip and 0.12 fF per um
-WIRE = [3.3, 9.8, 1.3, 4.7, 2.0, 6.9, 2.5, 3.8]
+# the rings have the same gates but not quite the same wires: extra fF of 8 typical crowd rings against the
+# shortest one, extracted from a test layout with hand-placed rings
+WIRE = [1.2, 2.7, 0.3, 1.4, 0.5, 1.7, 0.8, 1.0]
 OUT = []
 
 
@@ -121,8 +123,8 @@ def q_current():
     f, _ = solo("ring_cal", 11, "inv_2", 1.20, c)
     fr, i = solo("ring_crowd", 11, "inv_2", 1.20, c, link=("VDD", "VDD"))
     lo, _ = solo("ring_low", 11, "inv_2", 1.17, c)
-    f5, _ = solo("ring5", 5, "inv_2", 1.20, c)
-    lo5, _ = solo("ring5_low", 5, "inv_2", 1.17, c)
+    f5, _ = solo("ring5", 5, "inv_2", 1.20, c + C_FAST)
+    lo5, _ = solo("ring5_low", 5, "inv_2", 1.17, c + C_FAST)
     fh, ih = solo("heavy", 5, "inv_8", 1.20, c)
     say("2 current  wiring set to %.1f fF per node, then INV-11 runs at %.3f GHz (layout simulation: %.3f)" % (c, f, LAYOUT_GHZ))
     say("           one crowd ring (with its link gate) runs at %.3f GHz and draws %.3f mA" % (fr, i))
@@ -141,7 +143,7 @@ def q_readout(c, pool):
         fast, (corner, vdd, temp) = job
         name = "read_%s_%s_%.2f_%d" % ("inv5" if fast else "inv8", corner, vdd, temp)
         body = ["Vsup VDD 0 %.3f" % vdd, "Vr RST 0 pwl(0 0 1n 0 1.02n %.3f)" % vdd]
-        b, out = ring("r", 5 if fast else 11, "inv_2" if fast else "inv_8", "VDD", "VDD", c)
+        b, out = ring("r", 5 if fast else 11, "inv_2" if fast else "inv_8", "VDD", "VDD", c + C_FAST if fast else c)
         body += b
         if fast:                                    # INV-5 joins at the last gate of the read-out tree
             body += ["Xt5 osc VDD %s VDD VSS sg13cmos5l_nand2_2" % out]
@@ -195,7 +197,7 @@ def crowd_run(c, extra, linked, start, stop):
             "Xsw TILE VSS CHIP CHIP %s" % SWITCH_8, "Ctile TILE VSS 2.5p",
             "Ven EN 0 pwl(0 0 %.1fn 0 %.2fn 1.2)" % (start, start + 0.05), "Von ON 0 1.2",
             "Vlk LINK_N 0 %.1f" % (0 if linked else 1.2)]
-    b, sensor = ring("s", 5, "inv_2", "TILE", "ON", c)
+    b, sensor = ring("s", 5, "inv_2", "TILE", "ON", c + C_FAST)
     body += b
     outs = []
     for i, e in enumerate(extra):

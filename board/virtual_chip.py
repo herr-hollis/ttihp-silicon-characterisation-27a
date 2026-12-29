@@ -4,11 +4,11 @@
 
 It answers the same register commands as the chip. EVERYTHING IT REPORTS IS MADE UP FROM A MODEL:
  - ten ring speeds come from layout-extracted ngspice simulations (typical, 1.20 V, 27 C) of the
-   previous version of the chip;
-   the other speeds are the library delays of the placed netlist, without wires
- - the supply numbers (2.5 ohm switch and wiring, 1 nH, 0.3 ohm, 1 nF, 0.17 mA per ring, 0.43 mA per
+   previous version of the chip, scaled for the shorter wires of the hand-placed rings;
+   the other rings are library delays with the wires of a test layout, the adders library delays alone
+ - the supply numbers (2.5 ohm switch and wiring, 1 nH, 0.3 ohm, 1 nF, 0.21 mA per ring, 0.58 mA per
    heavy ring) are estimates or assumptions, not values of the Tiny Tapeout chip
- - the wires make the crowd rings differ by 2 % (estimated from an earlier layout), random mismatch adds
+ - the wires make the crowd rings differ by 0.6 % (estimated from a test layout), random mismatch adds
    0.53 % (simulated)
 
     python3 virtual_chip.py [chip number]
@@ -18,12 +18,12 @@ import random
 
 import oscilloscope as s
 
-# GHz. First ten: extracted layout, simulation. Others: typical library delays, simulation.
-SPEED = {91: 1.265, 0: 0.988, 90: 0.683, 64: 2.435, 65: 0.732, 67: 0.940, 68: 0.759, 69: 0.554, 70: 0.577, 71: 0.419, 72: 1.153, 73: 0.631,
-         66: 0.310, 74: 0.535, 75: 0.474, 76: 0.808, 77: 0.470, 78: 0.511, 79: 1.066, 80: 1.078, 81: 1.152, 82: 1.155,
+# GHz, all estimated from simulation
+SPEED = {91: 1.425, 0: 1.251, 90: 0.683, 64: 2.057, 65: 0.772, 67: 0.947, 68: 0.794, 69: 0.680, 70: 0.609, 71: 0.443, 72: 1.172, 73: 0.643,
+         66: 0.407, 74: 0.525, 75: 0.498, 76: 0.764, 77: 0.442, 78: 0.475, 79: 1.077, 80: 1.279, 81: 1.417, 82: 1.299,
          83: 0.404, 84: 0.659, 85: 0.208, 86: 0.708, 87: 0.822, 88: 0.822}
 R_SW, L_PK, R_PK, C_DIE = 2.5, 1.0e-9, 0.3, 1.0e-9
-I_RING, I_HEAVY = 0.17e-3, 0.43e-3
+I_RING, I_HEAVY = 0.21e-3, 0.58e-3
 STEP, LINE0, JITTER = 0.40, 0.95, 0.03          # ns: delay step, fixed part of the line, noise of an arrival
 
 
@@ -34,7 +34,7 @@ class VirtualPort:
         self.corner = 1 + 0.04 * r.gauss(0, 1)                  # this chip is a bit faster or slower
         self.random = [1 + 0.0053 * r.gauss(0, 1) for _ in range(128)]     # transistors: different on every chip
         w = random.Random(0)                                                # wires: the same on every chip
-        self.wires = [1 + 0.02 * w.gauss(0, 1) if i < 64 else 1 for i in range(128)]
+        self.wires = [1 + 0.006 * w.gauss(0, 1) if i < 64 else 1 for i in range(128)]
         self.reg, self.last, self.n, self.hz = [0] * 4, 0, 0, 50000000
 
     # ---- pins ----

@@ -63,6 +63,10 @@ Every board of the shuttle carries this tile, so you can measure your own chip:
 
 `id_card` prints the speeds of your chip on two lines. Please post them in an issue. The wiring of the 64 rings is the same on every chip, so it cancels when two chips are compared, and what remains are the random differences between transistors.
 
+## How the rings are placed
+
+Every ring is a small block of gates placed by hand ([make_placement.py](make_placement.py) writes [src/placement.cfg](src/placement.cfg)). The 64 crowd rings use one pattern, repeated 64 times, and each ring sits next to the ring it is linked to. Without this, the layout tool spread the gates of some rings over a tile that is about 90 % full. In that layout, rings with the same gates differed by up to 45 % in estimated speed, and the link could no longer hold all 64 in step. The tool places all other gates.
+
 ## Background and related work
 
 - AMD engineers described a clock that adapts to supply droop in the 28 nm Steamroller processor: A. Grenat and others, ISSCC 2014 ([doi:10.1109/ISSCC.2014.6757358](https://doi.org/10.1109/ISSCC.2014.6757358)), and K. Wilcox and others, IEEE Journal of Solid-State Circuits, 2015 ([doi:10.1109/JSSC.2014.2357428](https://doi.org/10.1109/JSSC.2014.2357428)). The reflex here is a one-path model of that idea.
@@ -79,5 +83,6 @@ Every board of the shuttle carries this tile, so you can measure your own chip:
 | `sim/` | transistor-level simulation of the supply, the read-out, the crowd and the link |
 | `docs/` | datasheet |
 | `macros/` | silicon art |
+| `make_placement.py` | places the gates of the rings by hand |
 
 Made by Hollis Francis. License: Apache 2.0.
