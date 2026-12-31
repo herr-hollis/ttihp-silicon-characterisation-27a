@@ -6,8 +6,8 @@ It answers five questions before the chip is frozen:
   2 current  how much current does one crowd ring draw, and one heavy ring?
   3 readout  do the pulses of the fastest rings get through the read-out gates, and does the first divider follow?
   4 crowd    how far does the supply dip when the crowd starts, does a sensor ring follow the dip,
-             and do the rings pull each other into step through the shared supply alone?
-  5 link     do the rings run at one common speed when the link gates are switched on?
+             and does every ring keep its own speed while the link is off?
+  5 link     do the rings run at one common speed when the link is switched on?
 
 Run inside IIC-OSIC-TOOLS, after `iic-pdk ihp-sg13cmos5l`:
   python3 supply_sim.py --quick     # questions 1 to 3
@@ -38,15 +38,16 @@ LAYOUT_GHZ = 1.425          # INV-11, typical, 1.20 V, 27 C: simulated with the 
 C_NODE = 4.0                # fF of wiring per ring node, first guess
 C_FAST = 4.4                # more wiring per node of the fastest ring: its gates are set apart on purpose
 C_TREE = 8.0                # fF of wiring behind the first divider
+C_LINK = 6.0                # fF of wiring from one crowd ring to the next
 C_CELL = 2.3                # fF of wiring inside each read-out cell, at its output and between its two stages
 W_P, W_X, W_M, W_Z, W_T = 7.0, 12.0, 4.0, 11.0, 1.0       # fF of wiring at the read-out gates
 SWITCH = "sg13_lv_pmos w=1912.5u l=0.2u ng=255 m=1"
 SWITCH_8 = "sg13_lv_pmos w=240u l=0.2u ng=32 m=1"          # one eighth
-# mismatch of the 8 crowd rings, in units of its standard deviation: evenly spaced parts of a bell curve
+# Speeds of the 8 crowd rings against their mean. The rings have the same gates but not quite the same wires: WIRES are
+# 8 typical differences in %, estimated from the extracted wires of a test layout. Random mismatch adds a standard
+# deviation of 0.53 %: QUANTILES are evenly spaced parts of a bell curve.
+WIRES = [0.1, 0.4, -0.3, -0.9, 0.6, -0.1, 0.3, -0.4]
 QUANTILES = [-0.16, 0.89, -1.53, 0.49, -0.49, 1.53, 0.16, -0.89]
-# the rings have the same gates but not quite the same wires: extra fF of 8 typical crowd rings against the
-# shortest one, extracted from a test layout with hand-placed rings
-WIRE = [1.2, 2.7, 0.3, 1.4, 0.5, 1.7, 0.8, 1.0]
 OUT = []
 
 
@@ -80,14 +81,18 @@ def values(name, text, n):
 
 
 def ring(tag, stages, cell, supply, enable, c_node, extra=0.0, link=None):
-    """NAND2 enable stage and stages-1 inverters. Node tag_0 is the NAND2 output.
-    link = (node of the neighbour, link_n): stage 1 is the OR-AND-INVERT link gate of a crowd ring."""
+    """NAND2 enable stage and stages-1 inverters. Node tag_0 is the NAND2 output, extra is more wiring there in fF.
+    link = (signal of the neighbour, link) builds a crowd ring: stages 0 and 3 are small NAND2, the second one takes
+    the signal of the neighbour, and a third one passes the ring's own signal on as tag_nx while link is high."""
     n = ["%s_%d" % (tag, i) for i in range(stages)]
     b = ["X%s_g0 %s %s %s %s VSS sg13cmos5l_nand2_2" % (tag, n[0], enable, n[-1], supply)]
     b += ["X%s_g%d %s %s %s VSS sg13cmos5l_%s" % (tag, i, n[i], n[i - 1], supply, cell) for i in range(1, stages)]
     if link:
-        b[1] = "X%s_g1 %s %s %s %s %s VSS sg13cmos5l_o21ai_1" % (tag, n[1], link[0], link[1], n[0], supply)
-    b += ["C%s_%d %s VSS %.4ff" % (tag, i, n[i], c_node + (extra if i == 1 else 0.0)) for i in range(stages)]
+        small = "X%s_g%s %s %s %s %s VSS sg13cmos5l_nand2_1"
+        b[0] = small % (tag, "0", n[0], n[-1], enable, supply)
+        b[3] = small % (tag, "3", n[3], n[2], link[0], supply)
+        b += [small % (tag, "x", tag + "_nx", n[1], link[1], supply), "C%s_x %s_nx VSS %.4ff" % (tag, tag, C_LINK)]
+    b += ["C%s_%d %s VSS %.4ff" % (tag, i, n[i], c_node + (extra if i == 0 else 0.0)) for i in range(stages)]
     return b, n[-1]
 
 
@@ -123,13 +128,13 @@ def q_current():
     # choose the wiring capacitance that gives the frequency of the extracted layout
     c = C_NODE + 2 * (1 / LAYOUT_GHZ - 1 / f0) / (1 / f1 - 1 / f0)
     f, _ = solo("ring_cal", 11, "inv_2", 1.20, c)
-    fr, i = solo("ring_crowd", 11, "inv_2", 1.20, c, link=("VDD", "VDD"))
+    fr, i = solo("ring_crowd", 11, "inv_2", 1.20, c, link=("VDD", "VSS"))
     lo, _ = solo("ring_low", 11, "inv_2", 1.17, c)
     f5, _ = solo("ring5", 5, "inv_2", 1.20, c + C_FAST)
     lo5, _ = solo("ring5_low", 5, "inv_2", 1.17, c + C_FAST)
     fh, ih = solo("heavy", 5, "inv_8", 1.20, c)
     say("2 current  wiring set to %.1f fF per node, then INV-11 runs at %.3f GHz (layout simulation: %.3f)" % (c, f, LAYOUT_GHZ))
-    say("           one crowd ring (with its link gate) runs at %.3f GHz and draws %.3f mA" % (fr, i))
+    say("           one crowd ring runs at %.3f GHz and draws %.3f mA" % (fr, i))
     say("           one heavy ring runs at %.2f GHz and draws %.3f mA" % (fh, ih))
     say("           all 64 crowd rings %.1f mA, with the 8 heavy rings %.1f mA" % (64 * i, 64 * i + 8 * ih))
     s, s5 = (1 - lo / f) / 0.03, (1 - lo5 / f5) / 0.03
@@ -195,7 +200,7 @@ def q_readout(c, pool):
         body = ["Vsup VDD 0 %.3f" % vdd, "Vr RST 0 pwl(0 0 1n 0 1.02n %.3f)" % vdd]
         n = 5 if kind == "INV-5" else 11
         b, out = ring("r", n, "inv_4" if kind == "inv_4" else "inv_2", "VDD", "VDD", c + C_FAST if n == 5 else c,
-                      link=("VDD", "VDD") if kind == "crowd" else None)
+                      link=("VDD", "VSS") if kind == "crowd" else None)
         body += b
         nodes, sig = [out], out
         for k, (cell, pin, zero, wire) in enumerate(WAYS[kind]):
@@ -262,12 +267,12 @@ def crowd_run(c, extra, linked, start, stop):
     body = ["Vs IDEAL 0 1.2", "Rpk IDEAL P1 2.4", "Lpk P1 CHIP 8n", "Cdie CHIP VSS 125p",
             "Xsw TILE VSS CHIP CHIP %s" % SWITCH_8, "Ctile TILE VSS 2.5p",
             "Ven EN 0 pwl(0 0 %.1fn 0 %.2fn 1.2)" % (start, start + 0.05), "Von ON 0 1.2",
-            "Vlk LINK_N 0 %.1f" % (0 if linked else 1.2)]
+            "Vlk LINK 0 %.1f" % (1.2 if linked else 0)]
     b, sensor = ring("s", 5, "inv_2", "TILE", "ON", c + C_FAST)
     body += b
     outs = []
     for i, e in enumerate(extra):
-        b, o = ring("c%d" % i, 11, "inv_2", "TILE", "EN", c, e, ("c%d_0" % ((i + 7) % 8), "LINK_N"))
+        b, o = ring("c%d" % i, 11, "inv_2", "TILE", "EN", c, e, ("c%d_nx" % ((i + 7) % 8), "LINK"))
         body += b
         outs.append(o)
     nodes = ["tile", sensor] + outs
@@ -288,8 +293,9 @@ def crowd_run(c, extra, linked, start, stop):
 
 def q_crowd(c, f5, s5, pool):
     start, stop, vth = 40.0, 200.0, 0.58
-    # fF on one node of each ring: its wires, and random mismatch (1 SD = 0.53 % in speed)
-    extra = [w + 2.0 - 11 * (c + 10.5) * 0.0053 * q for w, q in zip(WIRE, QUANTILES)]
+    # more or less wiring on one node gives every ring its own speed: wires of the layout plus random mismatch
+    f0, f3 = (x[0] for x in pool.map(lambda e: solo("step%d" % e, 11, "inv_2", 1.17, c, e, link=("VDD", "VSS")), (0, 3)))
+    extra = [2.0 - 3 * (w + 0.53 * q) / (100 * (1 - f3 / f0)) for w, q in zip(WIRES, QUANTILES)]
     say("4 crowd    two long runs, this takes several minutes ...")
     cols, cols_link = pool.map(lambda x: crowd_run(c, extra, x, start, stop), (False, True))
     t, tile = cols[0], cols[1]
@@ -316,7 +322,7 @@ def q_crowd(c, f5, s5, pool):
         4 / f_ref, 1e3 * (err / len(pts)) ** 0.5, 1e3 * worst))
     # locking: compare the speeds in the crowd with the speeds alone at the same voltage
     fc = [rate(crossings(t, cols[3 + i], vth), 120, 200) for i in range(8)]
-    alone = list(pool.map(lambda i: solo("alone%d" % i, 11, "inv_2", after, c, extra[i], link=("VDD", "VDD"))[0], range(8)))
+    alone = list(pool.map(lambda i: solo("alone%d" % i, 11, "inv_2", after, c, extra[i], link=("VDD", "VSS"))[0], range(8)))
     mc, ma = sum(fc) / 8, sum(alone) / 8
     say("           ring      " + " ".join("%7d" % i for i in range(8)))
     say("           alone  % " + " ".join("%+7.2f" % (100 * (f / ma - 1)) for f in alone))
@@ -324,8 +330,9 @@ def q_crowd(c, f5, s5, pool):
     sa = (sum((f / ma - 1) ** 2 for f in alone) / 8) ** 0.5
     sc = (sum((f / mc - 1) ** 2 for f in fc) / 8) ** 0.5
     pairs = sum(abs(fc[i] - fc[i + 1]) / mc < 2e-4 for i in range(7))
-    say("           spread %.2f %% alone, %.2f %% in the crowd, %d of 7 neighbours locked by the supply alone" % (100 * sa, 100 * sc, pairs))
-    # the same rings with the link gates switched on
+    say("           spread %.2f %% alone, %.2f %% in the crowd with the link off, %d of 7 neighbours in step" % (100 * sa, 100 * sc, pairs))
+    say("           with the link off the rings %s" % ("keep their own speeds" if sc > 0.8 * sa and pairs == 0 else "PULL ON EACH OTHER"))
+    # the same rings with the link switched on
     t = cols_link[0]
     x = [crossings(t, cols_link[3 + i], vth) for i in range(8)]
     fl = [rate(e, 120, 200) for e in x]

@@ -27,38 +27,41 @@ module ring_inv #(parameter N = 11) (input wire en, output wire out);
     assign out = n[N-1];
 endmodule
 
-// Crowd ring: one NAND2 (enable), one OR-AND-INVERT (link) and 9 inverters.
-// link_n = 1: the link gate is a plain inverter and the ring runs at its own speed.
-// link_n = 0: the link gate becomes a NAND of this ring and its neighbour. Its output falls when the later
-//             of the two arrives and rises when the earlier one arrives, so the two edges are pulled together
-//             in every cycle. A neighbour that is off rests at 1 and has no influence. A ring that is off
-//             while its neighbour runs does not oscillate, but its gates move along with the neighbour.
+// Crowd ring: 11 stages, 2 of them small NAND2 (stage 0 for the enable, stage 3 for the link) and 9 inverters.
+// A third small NAND2 (ux) passes the signal of this ring on to the next ring, but only while link = 1.
+// link = 0: nb rests at 1. No signal of the neighbour reaches the ring, so it runs at its own speed.
+// link = 1: nb follows the neighbour. The output of stage 3 falls when the later of the two signals arrives and
+//           rises when the earlier one arrives, so the two edges are pulled together in every cycle.
+// A ring that is off keeps nx at 1 and has no influence on the next ring. While its own neighbour runs with the link
+// on, it does not oscillate, but its gates move along with the neighbour.
 module ring_link
 `ifdef COCOTB_SIM
     #(parameter integer ID = 0)    // simulation only: gives every ring its own speed
 `endif
 (
     input  wire en,
-    input  wire link_n,
-    input  wire nb,                // node 0 of the neighbour
-    output wire n0,                // node 0 of this ring
+    input  wire link,
+    input  wire nb,                // from the neighbour, rests at 1
+    output wire nx,                // to the next ring, rests at 1
     output wire out
 );
     wire [10:0] n;
-    (* keep *) ro_nand2 u0 (.A(en), .B(n[10]), .Y(n[0]));
-    (* keep *) ro_oai21 u1 (.A1(nb), .A2(link_n), .B1(n[0]), .Y(n[1]));
+    (* keep *) ro_nand2s u0 (.A(n[10]), .B(en), .Y(n[0]));
+    (* keep *) ro_nand2s u3 (.A(n[2]), .B(nb), .Y(n[3]));
+    (* keep *) ro_nand2s ux (.A(n[1]), .B(link), .Y(nx));
     genvar i;
     generate
-        for (i = 2; i < 11; i = i + 1) begin : g_st
+        for (i = 1; i < 11; i = i + 1) begin : g_st
+            if (i != 3) begin : inv
 `ifdef COCOTB_SIM
-            // simulation only: every ring gets its own speed, up to 0.8 % slower or faster
-            (* keep *) ro_inv #(.PM(992 + (ID * 37) % 17)) u (.A(n[i-1]), .Y(n[i]));
+                // simulation only: every ring gets its own speed, up to 0.8 % slower or faster
+                (* keep *) ro_inv #(.PM(992 + (ID * 37) % 17)) u (.A(n[i-1]), .Y(n[i]));
 `else
-            (* keep *) ro_inv u (.A(n[i-1]), .Y(n[i]));
+                (* keep *) ro_inv u (.A(n[i-1]), .Y(n[i]));
 `endif
+            end
         end
     endgenerate
-    assign n0  = n[0];
     assign out = n[10];
 endmodule
 

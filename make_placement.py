@@ -4,7 +4,7 @@
 Why: the tile is about 90 % full. Without this file the layout tool pushes the gates of some rings far apart, their
 wires get long, and rings with the same gates run at very different speeds (up to 32 % in a test layout). Here every
 ring is a small tidy block:
-  - the 64 crowd rings use one pattern of 11 gates, repeated 64 times. Each ring sits next to the ring it is linked to.
+  - the 64 crowd rings use one pattern of 12 gates, repeated 64 times. Each ring sits next to the ring it is linked to.
   - all other rings are flat loops in two rows, grouped around the gate that reads them.
   - the fastest ring has long wires on purpose, because the first counter stage must be able to follow it.
   - the gates that lead from the rings to the counter sit between the rings, so that their wires stay short.
@@ -18,8 +18,8 @@ src/config.json. The rows are the 39 rows of a 1x1 tile, the columns are the 409
 import os
 
 SITE, ROW, X0, Y0 = 0.48, 3.78, 2.88, 3.78
-W = {"inv_1": 3, "inv_2": 4, "inv_4": 6, "inv_8": 10, "nand2_2": 6, "nand3_1": 5, "nand4_1": 6, "nor2_2": 6, "nor3_2": 9,
-     "a21oi_2": 8, "a22oi_1": 6, "o21ai_1": 5, "xor2_1": 8, "xnor2_1": 8, "mux2_1": 10, "buf_1": 4, "and2_1": 5,
+W = {"inv_1": 3, "inv_2": 4, "inv_4": 6, "inv_8": 10, "nand2_1": 4, "nand2_2": 6, "nand3_1": 5, "nand4_1": 6, "nor2_2": 6, "nor3_2": 9,
+     "a21oi_2": 8, "a22oi_1": 6, "xor2_1": 8, "xnor2_1": 8, "mux2_1": 10, "buf_1": 4, "and2_1": 5,
      "and3_1": 7, "and4_1": 8, "tielo": 4, "tiehi": 4, "dlygate4sd3_1": 9, "dfrbp_1": 29}
 cells = {}                     # instance -> (cell, site, row, flipped)
 used = {}                      # (row, site) -> instance
@@ -48,14 +48,15 @@ B = "core.u_bank."
 
 # ---------------------------------------------------------------- the crowd
 def crowd_ring(r, s0, r0):
-    """One crowd ring, 24 sites wide and two rows high. Row r0 runs to the right, row r0+1 runs back."""
+    """One crowd ring, 24 sites wide and two rows high. Row r0 runs to the right, row r0+1 runs back. ux passes the
+    signal of stage 1 on to stage 3 of the next ring."""
     p = B + "g_grp[%d].g_ring[%d].u." % (r // 8, r % 8)
-    put(p + "u0/u", "nand2_2", s0, r0)
-    put(p + "u1/u", "o21ai_1", s0 + 6, r0)
-    for k, i in enumerate((2, 3, 4)):
-        put(p + "g_st[%d].u/u" % i, "inv_2", s0 + 11 + 4 * k, r0)
+    first = (("u0/u", "nand2_1"), ("g_st[1].inv.u/u", "inv_2"), ("ux/u", "nand2_1"), ("g_st[2].inv.u/u", "inv_2"),
+             ("u3/u", "nand2_1"), ("g_st[4].inv.u/u", "inv_2"))
+    for k, (name, cell) in enumerate(first):
+        put(p + name, cell, s0 + 4 * k, r0)
     for k, i in enumerate((5, 6, 7, 8, 9, 10)):
-        put(p + "g_st[%d].u/u" % i, "inv_2", s0 + 20 - 4 * k, r0 + 1, True)
+        put(p + "g_st[%d].inv.u/u" % i, "inv_2", s0 + 20 - 4 * k, r0 + 1, True)
 
 
 def crowd(site0, row0):

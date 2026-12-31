@@ -24,7 +24,7 @@
 /* verilator lint_off UNUSEDSIGNAL */
 
 // ---------------------------------------------------------------- oscillator bank
-//  sel   0-63: crowd rings (all alike: NAND2, link gate and 9 inverters)
+//  sel   0-63: crowd rings (all alike: 2 small NAND2 and 9 inverters)
 //  sel  64: 5-stage inverter ring     65: 21 stages          66: 41 stages
 //       67: NAND2     68: NOR2        69: NAND3   70: AOI21  71: XOR2     72: buffer
 //       73: fanout 3  74: NAND4       75: NOR3    76: MUX2   77: XNOR2    78: A22OI  79: AND2
@@ -67,8 +67,7 @@ module osc_bank (
 
     // ---- crowd: 8 groups of 8 rings ----
     wire [63:0] c;                 // raw ring outputs
-    wire [63:0] c0;                // node 0 of every ring, for the link to the next one
-    wire        link_n = ~link;
+    wire [63:0] nx;                // the link signal from every ring to the next one, rests at 1
     wire [31:0] p;                 // two rings per gate, only the selected ring passes
     genvar g, k;
     generate
@@ -81,7 +80,7 @@ module osc_bank (
 `ifdef COCOTB_SIM
                     #(.ID(8*g+k))
 `endif
-                    u (.en(s[8*g+k] | grp), .link_n(link_n), .nb(c0[(8*g+k+63)%64]), .n0(c0[8*g+k]), .out(c[8*g+k]));
+                    u (.en(s[8*g+k] | grp), .link(link), .nb(nx[(8*g+k+63)%64]), .nx(nx[8*g+k]), .out(c[8*g+k]));
             end
             for (k = 0; k < 4; k = k + 1) begin : g_pick
                 (* keep *) ro_a22oi u (.A1(c[8*g+2*k]),   .A2(s[8*g+2*k]),

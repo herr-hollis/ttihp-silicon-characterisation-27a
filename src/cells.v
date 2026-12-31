@@ -57,6 +57,16 @@ module ro_nand2 (input wire A, input wire B, output wire Y);
 `endif
 endmodule
 
+// the smallest NAND2, for the crowd rings
+(* keep_hierarchy *)
+module ro_nand2s (input wire A, input wire B, output wire Y);
+`ifdef COCOTB_SIM
+    assign `SIM_D(0.0265) Y = ~(A & B);
+`else
+    sg13cmos5l_nand2_1 u (.A(A), .B(B), .Y(Y));
+`endif
+endmodule
+
 (* keep_hierarchy *)
 module ro_nand3 (input wire A, input wire B, input wire C, output wire Y);
 `ifdef COCOTB_SIM
@@ -90,16 +100,6 @@ module ro_nor3 (input wire A, input wire B, input wire C, output wire Y);
     assign `SIM_D(0.04) Y = ~(A | B | C);
 `else
     sg13cmos5l_nor3_2 u (.A(A), .B(B), .C(C), .Y(Y));
-`endif
-endmodule
-
-// OR-AND-INVERT: Y = ~((A1 | A2) & B1)
-(* keep_hierarchy *)
-module ro_oai21 (input wire A1, input wire A2, input wire B1, output wire Y);
-`ifdef COCOTB_SIM
-    assign `SIM_D(0.03) Y = ~((A1 | A2) & B1);
-`else
-    sg13cmos5l_o21ai_1 u (.A1(A1), .A2(A2), .B1(B1), .Y(Y));
 `endif
 endmodule
 

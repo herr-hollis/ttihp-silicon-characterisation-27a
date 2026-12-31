@@ -19,7 +19,7 @@ This is a pre-silicon design. No chip has been measured yet, and every number be
 
 | sel | Oscillator |
 |---|---|
-| 0 to 63 | the crowd: 64 rings of 1 NAND2, 1 link gate (OR-AND-INVERT) and 9 inverters |
+| 0 to 63 | the crowd: 64 rings of 2 small NAND2 and 9 inverters |
 | 64, 65, 66 | inverter rings with 5, 21 and 41 stages |
 | 67 to 72 | rings of NAND2, NOR2, NAND3, AND-OR-INVERT, XOR2 and buffer cells |
 | 73 | inverter ring with a fanout of 3 |
@@ -31,9 +31,9 @@ This is a pre-silicon design. No chip has been measured yet, and every number be
 | 91 | the reference ring: 1 NAND2 and 10 inverters |
 | 92 to 127 | nothing runs, the count stays 0 |
 
-**The crowd.** The 64 crowd rings have the same gates, placed by hand in the same pattern. The layout tool still draws the wires of each ring a little differently. That makes their speeds differ by about 0.7 % (standard deviation, estimated from the extracted wires of the final layout), the same way on every chip. Random differences between transistors add about 0.5 % (simulated), different on every chip. Switched on together, in steps of 8, the rings load the supply. Eight extra rings with large inverters (`heavy`) load it further. In ngspice with the IHP models the crowd draws about 15 mA and the heavy rings about 5 mA. The power switch of the tile (about 1.7 ohm) then loses about 25 to 35 mV.
+**The crowd.** The 64 crowd rings have the same gates, placed by hand in the same pattern. The layout tool still draws the wires of each ring a little differently. That makes their speeds differ by about 0.4 % (standard deviation, estimated from the extracted wires of a test layout), the same way on every chip. Random differences between transistors add about 0.5 % (simulated), different on every chip. Switched on together, in steps of 8, the rings load the supply. Eight extra rings with large inverters (`heavy`) load it further. In ngspice with the IHP models the crowd draws about 14 mA and the heavy rings about 5 mA. The power switch of the tile (about 1.7 ohm) then loses about 25 to 30 mV.
 
-**The link.** With `link` = 1 each crowd ring listens to its neighbour: its link gate falls when the later of the two edges arrives and rises when the earlier one arrives. That pulls the edges together in every cycle, so all rings that run together settle at one common speed. Set `link` while the rings are at rest, then start them. With `link` = 0 the gate is a plain inverter and every ring keeps its own speed. In a simple model of 64 rings the link still held when one ring was 40 % slower than the rest.
+**The link.** With `link` = 1 each crowd ring listens to its neighbour: its link gate, one of the two NAND2, falls when the later of the two edges arrives and rises when the earlier one arrives. That pulls the edges together in every cycle, so all rings that run together settle at one common speed, a few percent below their average. Set `link` while the rings are at rest, then start them. With `link` = 0 a small gate stops the signal between the rings, and every ring keeps its own speed. In a simple model of 64 rings the link still held when one ring was 40 % slower than the rest.
 
 **The supply scope.** With `pulse` = 1 the crowd is off for 16 clock cycles and on for 16, over and over, as long as a measurement runs. With `win` = 1 the selected ring is counted only during clock cycle `k` of every 32, so the count gives its average speed in that one cycle. The crowd is told to start when window 16 opens. A delay line moves that start by `tap` steps of about 0.4 ns. Reading the count for each step and taking differences gives the supply voltage against time, much finer than the clock allows. Use a sensor ring that is not in the crowd, for example 64.
 
@@ -55,7 +55,7 @@ This is a pre-silicon design. No chip has been measured yet, and every number be
 
 `uo[7:0]` shows count bits 7:0, 15:8 and 23:16 at addresses 0, 1 and 2, and the ID `0x53` at address 3. After reset everything is off.
 
-**Expected speeds.** From ngspice with the IHP SG13CMOS5L models and the extracted layout of the previous version of this chip, scaled for the wires of the final layout. The range covers slow to fast transistors, 1.08 to 1.32 V and -40 to 125 C. Simulation and estimate, not measurement. The crowd rings are about 13 % slower than the reference ring because their link gate is weaker. The gates of ring 64 are set apart on purpose, so that the counter can follow it.
+**Expected speeds.** From ngspice with the IHP SG13CMOS5L models and the extracted layout of the previous version of this chip, scaled for the wires of the final layout. The range covers slow to fast transistors, 1.08 to 1.32 V and -40 to 125 C. Simulation and estimate, not measurement. The crowd rings are about 14 % slower than the reference ring because two of their gates are weaker. The gates of ring 64 are set apart on purpose, so that the counter can follow it.
 
 | sel | Ring | Typical (GHz) | Range (GHz) | Tone (Hz) |
 |---|---|---|---|---|

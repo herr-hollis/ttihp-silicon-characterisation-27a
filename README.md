@@ -75,6 +75,10 @@ The read-out now has a row of select gates in the middle. They turn the resting 
 
 The timing check after layout covers the counter too, at the speed of the fastest ring ([src/signoff.sdc](src/signoff.sdc)). In the slowest case the counter can follow 2.1 GHz, while the fastest ring runs at about 1.3 GHz.
 
+## How the link is switched off
+
+With the link off, every ring should run as if it were alone. In an earlier version the link gate ignored the neighbour logically, but the neighbour's signal still reached one of its transistors. A transistor-level simulation showed that this was enough to pull the rings into step, even with the link off. Now each ring has a small extra gate that only sends its signal to the next ring while the link is on.
+
 ## Background and related work
 
 - AMD engineers described a clock that adapts to supply droop in the 28 nm Steamroller processor: A. Grenat and others, ISSCC 2014 ([doi:10.1109/ISSCC.2014.6757358](https://doi.org/10.1109/ISSCC.2014.6757358)), and K. Wilcox and others, IEEE Journal of Solid-State Circuits, 2015 ([doi:10.1109/JSSC.2014.2357428](https://doi.org/10.1109/JSSC.2014.2357428)). The reflex here is a one-path model of that idea.

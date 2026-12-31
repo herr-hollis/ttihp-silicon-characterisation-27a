@@ -31,7 +31,7 @@ NAND4, NOR3, MUX2, XNOR2, A22OI, AND2, X1, X4, X8 = range(74, 83)
 RC8, CS8, RC16, SKIP8, BK8, KS8, LINE_RING, KS16, REF = range(83, 92)
 
 # Ring periods in ns that follow from the gate delays in src/cells.v
-g = dict(inv=0.0265, oai=0.03, nand2=0.0265, nor2=0.0265, nand3=0.032, nand4=0.04, nor3=0.04, aoi=0.03, a22=0.04,
+g = dict(inv=0.0265, nand2=0.0265, nor2=0.0265, nand3=0.032, nand4=0.04, nor3=0.04, aoi=0.03, a22=0.04,
          xor=0.05, buf=0.045, mux=0.04, and2=0.04, x1=0.032, x4=0.0265, x8=0.0245, fa=0.06)
 PERIOD = {INV5: 10 * g["inv"], INV21: 42 * g["inv"], INV41: 82 * g["inv"],
           NAND2: 22 * g["nand2"], NOR2: 22 * g["nor2"], NAND3: 22 * g["nand3"], AOI21: 22 * g["aoi"],
@@ -42,7 +42,7 @@ PERIOD = {INV5: 10 * g["inv"], INV21: 42 * g["inv"], INV41: 82 * g["inv"],
           X8: 2 * (g["nand2"] + 10 * g["x8"]),
           RC8: 2 * (g["nand2"] + 8 * g["fa"]), RC16: 2 * (g["nand2"] + 16 * g["fa"]), REF: 22 * g["inv"]}
 for ring in range(64):                 # in simulation every crowd ring has its own speed (see ring_link)
-    PERIOD[ring] = 2 * (g["nand2"] + g["oai"] + 9 * g["inv"] * (992 + ring * 37 % 17) / 1000)
+    PERIOD[ring] = 2 * (2 * g["nand2"] + 9 * g["inv"] * (992 + ring * 37 % 17) / 1000)
 
 
 async def reset(dut, clock=True):
@@ -325,8 +325,8 @@ async def test_link_pulls_rings_into_step(dut):
     assert len(set(apart)) == 4 and max(apart) - min(apart) > 0.01 * min(apart)
     assert max(linked) - min(linked) <= 1
     assert min(apart) - 1 <= linked[0] <= max(apart) + 1
-    # With the link on, a ring whose neighbour is off still runs at its own speed. Ring 6 is off too, but its
-    # link gate listens to ring 5, so its gates move along. Only the selected ring 5 is counted.
+    # With the link on, a ring whose neighbour is off still runs. Ring 6 is off too, but it listens to ring 5, so its
+    # gates move along. Only the selected ring 5 is counted.
     await write(dut, CROWD, LINK)
     await write(dut, SEL, ON | 5)
     assert (await moving(dut, 20)) == ([5, 6], [])
