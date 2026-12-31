@@ -71,7 +71,9 @@ Every ring is a small block of gates placed by hand ([make_placement.py](make_pl
 
 All rings share one counter, so a ring signal passes several gates on its way there. A gate with several inputs does not pass rising and falling edges equally fast. In an earlier version, a plain tree of NAND and NOR gates, every gate made the same half of the signal shorter. A transistor-level simulation showed that nothing was left of the pulses of a fast ring. The normal digital tests cannot see this, because they treat both edges alike.
 
-The read-out now has a row of select gates in the middle. They turn the resting level around, so the gates behind them give back what the gates before them took. By the timing tables of the cell library, the shortest pulse on the way keeps about two thirds of its length and is almost back to full length at the counter. The tests now use separate delays for rising and falling edges, and their counter ignores pulses that are too short.
+The read-out now has a row of select gates in the middle. They turn the resting level around, so the gates behind them give back what the gates before them took. In a transistor-level simulation ([sim/supply_sim.py](sim/supply_sim.py)) the counter follows the crowd rings and the fastest other rings in all 28 cases, from slow transistors at 1.08 V and 125 C to fast ones at 1.32 V and -40 C. The shortest pulse on the way keeps 65 % of its length. The tests now use separate delays for rising and falling edges, and their counter ignores pulses that are too short.
+
+The timing check after layout covers the counter too, at the speed of the fastest ring ([src/signoff.sdc](src/signoff.sdc)). In the slowest case the counter can follow 2.1 GHz, while the fastest ring runs at about 1.3 GHz.
 
 ## Background and related work
 
@@ -83,7 +85,7 @@ The read-out now has a row of select gates in the middle. They turn the resting 
 
 | Folder | Content |
 |---|---|
-| `src/` | the chip: gate wrappers, rings, adders, core and top module |
+| `src/` | the chip: gate wrappers, rings, adders, core and top module, and the settings for layout and checks |
 | `test/` | RTL tests with a simple supply model, the demo for GTKWave, and a gate-level test of the finished layout |
 | `board/` | script for the demo board and the pretend chip |
 | `sim/` | transistor-level simulation of the supply, the read-out, the crowd and the link |

@@ -143,13 +143,16 @@ CASES = [("mos_ss", 1.08, 125), ("mos_ss", 1.20, -40), ("mos_tt", 1.20, 27), ("m
          ("mos_ff", 1.20, 27), ("mos_ff", 1.32, -40)]
 
 
+def read_kit():
+    """The pins of every library cell in their order. Called once, before the threads start."""
+    for m in re.finditer(r"^\.subckt\s+sg13cmos5l_(\w+)\s+([^\n]*)\n(.*?)^\.ends", open(STD).read(), re.M | re.S | re.I):
+        PINS[m.group(1)] = m.group(2).split()
+        i = re.search(r"^X\w+ X (\w+) VSS ", m.group(3), re.M)          # an AND cell: the node between NAND and inverter
+        INNER[m.group(1)] = i.group(1) if i else None
+
+
 def gate(name, cell, out, **pin):
     """One library cell. The order of the pins is read from the kit, never guessed. Pins that are not named rest at 1."""
-    if not PINS:
-        for m in re.finditer(r"^\.subckt\s+sg13cmos5l_(\w+)\s+([^\n]*)\n(.*?)^\.ends", open(STD).read(), re.M | re.S | re.I):
-            PINS[m.group(1)] = m.group(2).split()
-            i = re.search(r"^X\w+ X (\w+) VSS ", m.group(3), re.M)      # an AND cell: the node between NAND and inverter
-            INNER[m.group(1)] = i.group(1) if i else None
     known = dict(pin, VDD="VDD", VSS="VSS", X=out, Y=out)
     return "X%s %s sg13cmos5l_%s" % (name, " ".join(known.get(p, "VDD") for p in PINS[cell]), cell)
 
@@ -183,6 +186,7 @@ def pulses(up, down):
 
 
 def q_readout(c, pool):
+    read_kit()
     t0, t1 = 5.0, 30.0
 
     def one(job):
@@ -315,8 +319,8 @@ def q_crowd(c, f5, s5, pool):
     alone = list(pool.map(lambda i: solo("alone%d" % i, 11, "inv_2", after, c, extra[i], link=("VDD", "VDD"))[0], range(8)))
     mc, ma = sum(fc) / 8, sum(alone) / 8
     say("           ring      " + " ".join("%7d" % i for i in range(8)))
-    say("           alone  %% " + " ".join("%+7.2f" % (100 * (f / ma - 1)) for f in alone))
-    say("           crowd  %% " + " ".join("%+7.2f" % (100 * (f / mc - 1)) for f in fc))
+    say("           alone  % " + " ".join("%+7.2f" % (100 * (f / ma - 1)) for f in alone))
+    say("           crowd  % " + " ".join("%+7.2f" % (100 * (f / mc - 1)) for f in fc))
     sa = (sum((f / ma - 1) ** 2 for f in alone) / 8) ** 0.5
     sc = (sum((f / mc - 1) ** 2 for f in fc) / 8) ** 0.5
     pairs = sum(abs(fc[i] - fc[i + 1]) / mc < 2e-4 for i in range(7))
@@ -327,7 +331,7 @@ def q_crowd(c, f5, s5, pool):
     fl = [rate(e, 120, 200) for e in x]
     ml = sum(fl) / 8
     say("5 link     ring      " + " ".join("%7d" % i for i in range(8)))
-    say("           linked %% " + " ".join("%+7.3f" % (100 * (f / ml - 1)) for f in fl))
+    say("           linked % " + " ".join("%+7.3f" % (100 * (f / ml - 1)) for f in fl))
     late = [min((b - a for b in x[i] if abs(b - a) < 0.5 / ml), key=abs, default=9) for i in range(8) for a in x[0][-20:-10]]
     say("           common speed %.4f GHz (unlinked average %.4f), spread %.4f %%, edges within %.0f ps of ring 0" % (
         ml, mc, 100 * (max(fl) - min(fl)) / ml, 1e3 * max(map(abs, late))))

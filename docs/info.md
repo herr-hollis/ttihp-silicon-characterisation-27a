@@ -43,7 +43,7 @@ This is a pre-silicon design. No chip has been measured yet, and every number be
 
 **The sound.** With `free` = 1 the counter never stops and `uio[7]` carries the ring frequency divided by 2,097,152, an audible tone. A crowd makes the pitch sag.
 
-**Registers.** Put the address on `uio[4:2]` and the data on `ui[7:0]`, then raise `uio[5]`.
+**Registers.** Put the address on `uio[4:2]` and the data on `ui[7:0]`, then raise `uio[5]`. Keep both still from 25 ns before the pulse until 25 ns after it.
 
 | Address | Bits |
 |---|---|
@@ -59,16 +59,16 @@ This is a pre-silicon design. No chip has been measured yet, and every number be
 
 | sel | Ring | Typical (GHz) | Range (GHz) | Tone (Hz) |
 |---|---|---|---|---|
-| 91 | inverter, 11 stages (reference) | 1.42 | 0.89 to 2.14 | 679 |
-| 64 | inverter, 5 stages | 2.04 | 1.28 to 3.06 | 973 |
-| 65 | inverter, 21 stages | 0.77 | 0.49 to 1.16 | 367 |
-| 67 | NAND2 | 0.96 | 0.60 to 1.43 | 459 |
-| 68 | NOR2 | 0.80 | 0.50 to 1.22 | 380 |
-| 69 | NAND3 | 0.69 | 0.42 to 1.02 | 328 |
+| 91 | inverter, 11 stages (reference) | 1.42 | 0.89 to 2.14 | 678 |
+| 64 | inverter, 5 stages | 1.99 | 1.25 to 2.98 | 947 |
+| 65 | inverter, 21 stages | 0.76 | 0.48 to 1.14 | 363 |
+| 67 | NAND2 | 0.96 | 0.59 to 1.42 | 456 |
+| 68 | NOR2 | 0.79 | 0.50 to 1.22 | 378 |
+| 69 | NAND3 | 0.68 | 0.42 to 1.02 | 327 |
 | 70 | AND-OR-INVERT | 0.61 | 0.38 to 0.92 | 290 |
-| 71 | XOR2 | 0.44 | 0.28 to 0.67 | 212 |
-| 72 | buffer | 1.18 | 0.73 to 1.80 | 564 |
-| 73 | inverter, fanout 3 | 0.64 | 0.41 to 0.95 | 304 |
+| 71 | XOR2 | 0.45 | 0.28 to 0.68 | 213 |
+| 72 | buffer | 1.18 | 0.73 to 1.80 | 563 |
+| 73 | inverter, fanout 3 | 0.64 | 0.41 to 0.96 | 307 |
 
 **Limits.** The scope sees the supply of this tile only, averaged over the ring. The delay line shares the supply, so the time axis stretches slightly during a droop. Millivolts are calculated from the simulated sensitivity of the ring (about 1.8 per volt) and should be calibrated with a known supply. Change `tap` for ring 89 only while the ring is off, because a change on the run can leave several edges in the loop.
 

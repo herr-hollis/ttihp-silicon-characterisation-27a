@@ -1,0 +1,8 @@
+`verilator_config
+// Settings for the linter (LINTER_VLTS in config.json).
+//
+// The library cells in cells.v have the power pins VDD and VSS. They are left open in the source on purpose: the
+// layout tools connect them, and the LVS check after layout proves it. Only these two pins are excepted here.
+// The linter still reports any other pin that is left open.
+lint_off -rule PINMISSING -file "*/cells.v" -match "*missing pin: 'VDD'*"
+lint_off -rule PINMISSING -file "*/cells.v" -match "*missing pin: 'VSS'*"
