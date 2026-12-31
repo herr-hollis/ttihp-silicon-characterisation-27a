@@ -31,7 +31,7 @@ This is a pre-silicon design. No chip has been measured yet, and every number be
 | 91 | the reference ring: 1 NAND2 and 10 inverters |
 | 92 to 127 | nothing runs, the count stays 0 |
 
-**The crowd.** The 64 crowd rings have the same gates, placed by hand in the same pattern. The layout tool still draws the wires of each ring a little differently. That makes their speeds differ by about 0.4 % (standard deviation, estimated from the extracted wires of a test layout), the same way on every chip. Random differences between transistors add about 0.5 % (simulated), different on every chip. Switched on together, in steps of 8, the rings load the supply. Eight extra rings with large inverters (`heavy`) load it further. In ngspice with the IHP models the crowd draws about 14 mA and the heavy rings about 5 mA. The power switch of the tile (about 1.7 ohm) then loses about 25 to 30 mV.
+**The crowd.** The 64 crowd rings have the same gates, placed by hand in the same pattern. The layout tool still draws the wires of each ring a little differently. That makes their speeds differ by about 0.5 % (standard deviation, estimated from the extracted wires of the final layout), the same way on every chip. Random differences between transistors add about 0.5 % (simulated), different on every chip. Switched on together, in steps of 8, the rings load the supply. Eight extra rings with large inverters (`heavy`) load it further. In ngspice with the IHP models the crowd draws about 14 mA and the heavy rings about 5 mA. The power switch of the tile (about 1.7 ohm) then loses about 25 to 30 mV.
 
 **The link.** With `link` = 1 each crowd ring listens to its neighbour: its link gate, one of the two NAND2, falls when the later of the two edges arrives and rises when the earlier one arrives. That pulls the edges together in every cycle, so all rings that run together settle at one common speed, a few percent below their average. Set `link` while the rings are at rest, then start them. With `link` = 0 a small gate stops the signal between the rings, and every ring keeps its own speed. In a simple model of 64 rings the link still held when one ring was 40 % slower than the rest.
 
@@ -59,16 +59,16 @@ This is a pre-silicon design. No chip has been measured yet, and every number be
 
 | sel | Ring | Typical (GHz) | Range (GHz) | Tone (Hz) |
 |---|---|---|---|---|
-| 91 | inverter, 11 stages (reference) | 1.42 | 0.89 to 2.14 | 678 |
-| 64 | inverter, 5 stages | 1.99 | 1.25 to 2.98 | 947 |
-| 65 | inverter, 21 stages | 0.76 | 0.48 to 1.14 | 363 |
-| 67 | NAND2 | 0.96 | 0.59 to 1.42 | 456 |
+| 91 | inverter, 11 stages (reference) | 1.43 | 0.90 to 2.15 | 683 |
+| 64 | inverter, 5 stages | 1.99 | 1.25 to 2.99 | 951 |
+| 65 | inverter, 21 stages | 0.77 | 0.49 to 1.16 | 368 |
+| 67 | NAND2 | 0.95 | 0.59 to 1.41 | 453 |
 | 68 | NOR2 | 0.79 | 0.50 to 1.22 | 378 |
-| 69 | NAND3 | 0.68 | 0.42 to 1.02 | 327 |
-| 70 | AND-OR-INVERT | 0.61 | 0.38 to 0.92 | 290 |
+| 69 | NAND3 | 0.70 | 0.43 to 1.04 | 332 |
+| 70 | AND-OR-INVERT | 0.61 | 0.39 to 0.92 | 292 |
 | 71 | XOR2 | 0.45 | 0.28 to 0.68 | 213 |
-| 72 | buffer | 1.18 | 0.73 to 1.80 | 563 |
-| 73 | inverter, fanout 3 | 0.64 | 0.41 to 0.96 | 307 |
+| 72 | buffer | 1.18 | 0.73 to 1.80 | 564 |
+| 73 | inverter, fanout 3 | 0.64 | 0.41 to 0.95 | 304 |
 
 **Limits.** The scope sees the supply of this tile only, averaged over the ring. The delay line shares the supply, so the time axis stretches slightly during a droop. Millivolts are calculated from the simulated sensitivity of the ring (about 1.8 per volt) and should be calibrated with a known supply. Change `tap` for ring 89 only while the ring is off, because a change on the run can leave several edges in the loop.
 
@@ -85,7 +85,7 @@ With the Tiny Tapeout demo board, copy `board/oscilloscope.py` to it (`mpremote 
     s.id_card(c)          # the speeds of your chip, to compare with other boards
     s.sing(c)             # every gate as a tone
 
-By hand: at address 3 the output is `0x53`, which looks like a question mark on the 7-segment display. Write `0xDB` to address 0 (reference ring on), write anything to address 7, wait until `uio[0]` is high and read addresses 0, 1 and 2. At 50 MHz the count should be near 930,000 for a typical chip.
+By hand: at address 3 the output is `0x53`, which looks like a question mark on the 7-segment display. Write `0xDB` to address 0 (reference ring on), write anything to address 7, wait until `uio[0]` is high and read addresses 0, 1 and 2. At 50 MHz the count should be near 940,000 for a typical chip.
 
 Without a chip: `make SHOW=yes` in `test` simulates the demo and `gtkwave tb.vcd showcase.gtkw` shows it. `python3 board/virtual_chip.py` runs the board script against a pretend chip.
 

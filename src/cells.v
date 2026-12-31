@@ -259,9 +259,9 @@ module ro_tff (input wire clk, input wire rst_n, output wire q, output wire qn);
     reg r;
     realtime fell = 0;
     always @(negedge clk) fell = $realtime;
-    always @(posedge clk or negedge rst_n)
-        if (!rst_n) r <= 1'b0;
-        else if ($realtime - fell >= 0.131) #0.112 if (clk & rst_n) r <= ~r;
+    always @(posedge clk)
+        if (rst_n && $realtime - fell >= 0.131) #0.112 if (clk & rst_n) r <= ~r;
+    always @(negedge rst_n) r <= 1'b0;
     assign `SIM_D(0.04) q  = r;
     assign `SIM_D(0.04) qn = ~r;
 `else

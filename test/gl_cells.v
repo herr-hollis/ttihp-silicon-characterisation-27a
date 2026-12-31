@@ -34,9 +34,9 @@ module sg13cmos5l_dfrbp_1 (output Q, output Q_N, input CLK, input D, input RESET
     reg r, d;
     realtime fell = 0;
     always @(negedge CLK) fell = $realtime;
-    always @(posedge CLK or negedge RESET_B)
-        if (!RESET_B) r <= 1'b0;
-        else if ($realtime - fell >= 0.131) begin d = D; #0.112 if (CLK & RESET_B) r <= d; end
+    always @(posedge CLK)
+        if (RESET_B && $realtime - fell >= 0.131) begin d = D; #0.112 if (CLK & RESET_B) r <= d; end
+    always @(negedge RESET_B) r <= 1'b0;
     assign #0.088 Q = r;
     assign #0.088 Q_N = ~r;
 endmodule
@@ -44,9 +44,9 @@ module sg13cmos5l_dfrbp_2 (output Q, output Q_N, input CLK, input D, input RESET
     reg r, d;
     realtime fell = 0;
     always @(negedge CLK) fell = $realtime;
-    always @(posedge CLK or negedge RESET_B)
-        if (!RESET_B) r <= 1'b0;
-        else if ($realtime - fell >= 0.131) begin d = D; #0.112 if (CLK & RESET_B) r <= d; end
+    always @(posedge CLK)
+        if (RESET_B && $realtime - fell >= 0.131) begin d = D; #0.112 if (CLK & RESET_B) r <= d; end
+    always @(negedge RESET_B) r <= 1'b0;
     assign #0.133 Q = r;
     assign #0.133 Q_N = ~r;
 endmodule
@@ -54,18 +54,18 @@ module sg13cmos5l_dfrbpq_1 (output Q, input CLK, input D, input RESET_B);
     reg r, d;
     realtime fell = 0;
     always @(negedge CLK) fell = $realtime;
-    always @(posedge CLK or negedge RESET_B)
-        if (!RESET_B) r <= 1'b0;
-        else if ($realtime - fell >= 0.131) begin d = D; #0.112 if (CLK & RESET_B) r <= d; end
+    always @(posedge CLK)
+        if (RESET_B && $realtime - fell >= 0.131) begin d = D; #0.112 if (CLK & RESET_B) r <= d; end
+    always @(negedge RESET_B) r <= 1'b0;
     assign #0.064 Q = r;
 endmodule
 module sg13cmos5l_dfrbpq_2 (output Q, input CLK, input D, input RESET_B);
     reg r, d;
     realtime fell = 0;
     always @(negedge CLK) fell = $realtime;
-    always @(posedge CLK or negedge RESET_B)
-        if (!RESET_B) r <= 1'b0;
-        else if ($realtime - fell >= 0.131) begin d = D; #0.112 if (CLK & RESET_B) r <= d; end
+    always @(posedge CLK)
+        if (RESET_B && $realtime - fell >= 0.131) begin d = D; #0.112 if (CLK & RESET_B) r <= d; end
+    always @(negedge RESET_B) r <= 1'b0;
     assign #0.079 Q = r;
 endmodule
 module sg13cmos5l_dlygate4sd1_1 (output X, input A); assign #(0.129, 0.149) X = A; endmodule

@@ -9,7 +9,7 @@ It answers the same register commands as the chip. EVERYTHING IT REPORTS IS MADE
  - the currents (0.21 mA per crowd ring, 0.63 mA per heavy ring) and 1.7 ohm for the power switch come
    from ngspice, the first one scaled to the small gates of the final crowd ring. The wires in the tile (0.5 ohm) are estimated, and 1 nH, 0.3 ohm and 1 nF for the package
    and the rest of the chip are assumptions
- - the wires make the crowd rings differ by 0.4 % (estimated from the layout), random mismatch adds
+ - the wires make the crowd rings differ by 0.5 % (estimated from the layout), random mismatch adds
    0.53 % (simulated)
 
     python3 virtual_chip.py [chip number]
@@ -20,7 +20,7 @@ import random
 import oscilloscope as s
 
 # GHz, all estimated from simulation
-SPEED = {91: 1.423, 0: 1.22, 90: 0.683, 64: 1.986, 65: 0.762, 67: 0.957, 68: 0.794, 69: 0.685, 70: 0.609, 71: 0.446, 72: 1.180, 73: 0.643,
+SPEED = {91: 1.433, 0: 1.22, 90: 0.683, 64: 1.994, 65: 0.772, 67: 0.950, 68: 0.792, 69: 0.696, 70: 0.613, 71: 0.447, 72: 1.182, 73: 0.639,
          66: 0.407, 74: 0.525, 75: 0.498, 76: 0.764, 77: 0.442, 78: 0.475, 79: 1.077, 80: 1.279, 81: 1.417, 82: 1.299,
          83: 0.404, 84: 0.659, 85: 0.208, 86: 0.708, 87: 0.822, 88: 0.822}
 R_SW, L_PK, R_PK, C_DIE = 2.2, 1.0e-9, 0.3, 1.0e-9
@@ -35,7 +35,7 @@ class VirtualPort:
         self.corner = 1 + 0.04 * r.gauss(0, 1)                  # this chip is a bit faster or slower
         self.random = [1 + 0.0053 * r.gauss(0, 1) for _ in range(128)]     # transistors: different on every chip
         w = random.Random(0)                                                # wires: the same on every chip
-        self.wires = [1 + 0.0043 * w.gauss(0, 1) if i < 64 else 1 for i in range(128)]
+        self.wires = [1 + 0.0052 * w.gauss(0, 1) if i < 64 else 1 for i in range(128)]
         self.reg, self.last, self.n, self.hz = [0] * 4, 0, 0, 50000000
 
     # ---- pins ----
