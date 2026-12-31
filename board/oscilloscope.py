@@ -48,7 +48,7 @@ class Chip:
 
     def count(self):
         """One measurement: 65,536 clock cycles."""
-        self.write(4, 0)
+        self.write(7, 0)                         # 4 to 7 all start, but at 7 the outputs hold still (ID) while it counts
         for _ in range(200000):
             if self.port.done():
                 return self.read(0) | self.read(1) << 8 | self.read(2) << 16

@@ -125,27 +125,46 @@ module osc_bank (
     adder_loop #(.KIND(4))  u_ak16 (.en(s[90]), .out(r[26]));
     ring_inv #(.N(11))      u_r11  (.en(s[91]), .out(r[27]));
 
-    // ---- read-out tree: every input rests at 1, so the tree passes the one that moves ----
-    wire hi, lo;
-    ro_const u_c (.hi(hi), .lo(lo));
-    wire [59:0] a;
-    assign a = {hi, r[27:1], p};
-    wire [14:0] t1;                        // rest at 0
-    wire [4:0]  t2;                        // rest at 1
-    wire        t3a, t3b;                  // rest at 0
-    wire        t4;                        // rests at 1
+    // ---- read-out: 91 rings to one output ----
+    // Every ring that is off rests at 1, so AND gates pass the one that moves. But the output of an AND gate rises later
+    // than it falls, and after a few gates in a row nothing would be left of the pulses of a fast ring. So there is a
+    // row of select gates in the middle. They invert the signal, but still rest at 1. The gates after them delay the
+    // other edge, and the pulse gets back what it has lost in the gates before them.
+    // 1 for the selected group of 8 slots. Slot 64 does not count here, because its ring takes a shorter way.
+    wire [11:0] pass = {~hi_n[11:9], ~hi_n[8] & lo_n[0], ~hi_n[7:0]};
+    wire [11:0] x;                         // one signal per group, rests at 1
+    wire [5:0]  m;                         // rest at 1
+    wire        q1, q3, q5, y8, y9, y10, z0, z1, t4;        // rest at 1
+    // the crowd: four pairs of rings per group
     generate
-        for (i = 0; i < 15; i = i + 1) begin : g_t1
-            (* keep *) ro_nand4 u (.A(a[4*i]), .B(a[4*i+1]), .C(a[4*i+2]), .D(a[4*i+3]), .Y(t1[i]));
-        end
-        for (i = 0; i < 5; i = i + 1) begin : g_t2
-            (* keep *) ro_nor3 u (.A(t1[3*i]), .B(t1[3*i+1]), .C(t1[3*i+2]), .Y(t2[i]));
+        for (i = 0; i < 8; i = i + 1) begin : g_x
+            (* keep *) ro_and4 u (.A(p[4*i]), .B(p[4*i+1]), .C(p[4*i+2]), .D(p[4*i+3]), .Y(x[i]));
         end
     endgenerate
-    (* keep *) ro_nand3 u_t3a (.A(t2[0]), .B(t2[1]), .C(t2[2]), .Y(t3a));
-    (* keep *) ro_nand2 u_t3b (.A(t2[3]), .B(t2[4]), .Y(t3b));
-    (* keep *) ro_nor2  u_t4  (.A(t3a), .B(t3b), .Y(t4));
-    // the fastest ring (5 stages) joins at the last gate, so it passes only one NAND2
+    // The other rings: the three fastest ones of each group pass only one gate, the slow ones up to three.
+    // Input A has the shortest delay, so it gets the fastest ring.
+    (* keep *) ro_and3 u_q1  (.A(r[5]),  .B(r[6]),  .C(r[7]),              .Y(q1));       // slots 69 70 71
+    (* keep *) ro_and2 u_y8  (.A(q1),    .B(r[2]),                         .Y(y8));       // slot 66
+    (* keep *) ro_and4 u_x8  (.A(r[3]),  .B(r[1]),  .C(r[4]),  .D(y8),     .Y(x[8]));     // slots 67 65 68
+    (* keep *) ro_and4 u_q3  (.A(r[9]),  .B(r[12]), .C(r[10]), .D(r[11]),  .Y(q3));       // slots 73 76 74 75
+    (* keep *) ro_and2 u_y9  (.A(q3),    .B(r[13]),                        .Y(y9));       // slot 77
+    (* keep *) ro_and4 u_x9  (.A(r[8]),  .B(r[15]), .C(r[14]), .D(y9),     .Y(x[9]));     // slots 72 79 78
+    (* keep *) ro_and4 u_q5  (.A(r[23]), .B(r[20]), .C(r[22]), .D(r[21]),  .Y(q5));       // slots 87 84 86 85
+    (* keep *) ro_and2 u_y10 (.A(q5),    .B(r[19]),                        .Y(y10));      // slot 83
+    (* keep *) ro_and4 u_x10 (.A(r[17]), .B(r[18]), .C(r[16]), .D(y10),    .Y(x[10]));    // slots 81 82 80
+    (* keep *) ro_and4 u_x11 (.A(r[27]), .B(r[24]), .C(r[26]), .D(r[25]),  .Y(x[11]));    // slots 91 88 90 89
+    // the select gates
+    (* keep *) ro_a22oi u_m0 (.A1(x[0]),  .A2(pass[0]),  .B1(x[1]),  .B2(pass[1]),  .Y(m[0]));
+    (* keep *) ro_a22oi u_m1 (.A1(x[2]),  .A2(pass[2]),  .B1(x[3]),  .B2(pass[3]),  .Y(m[1]));
+    (* keep *) ro_a22oi u_m2 (.A1(x[4]),  .A2(pass[4]),  .B1(x[5]),  .B2(pass[5]),  .Y(m[2]));
+    (* keep *) ro_a22oi u_m3 (.A1(x[6]),  .A2(pass[6]),  .B1(x[7]),  .B2(pass[7]),  .Y(m[3]));
+    (* keep *) ro_a22oi u_m4 (.A1(x[8]),  .A2(pass[8]),  .B1(x[9]),  .B2(pass[9]),  .Y(m[4]));
+    (* keep *) ro_a22oi u_m5 (.A1(x[11]), .A2(pass[11]), .B1(x[10]), .B2(pass[10]), .Y(m[5]));
+    // and the way out
+    (* keep *) ro_and4 u_z0 (.A(m[0]), .B(m[1]), .C(m[2]), .D(m[3]), .Y(z0));             // the crowd
+    (* keep *) ro_and2 u_z1 (.A(m[5]), .B(m[4]), .Y(z1));                                 // the other rings
+    (* keep *) ro_and2 u_t4 (.A(z0), .B(z1), .Y(t4));
+    // the fastest ring (5 stages) joins at the last gate, so it passes only this one
     (* keep *) ro_nand2 u_t5  (.A(t4), .B(r[0]), .Y(osc));
 endmodule
 
@@ -155,7 +174,8 @@ endmodule
 // captured one clock period later.
 //  miss: the edge came too late.
 //  The early-warning path is one delay step longer, so it fails first. With reflex = 1 a warning
-//  makes the next captures wait three delay steps longer, until the warning stops.
+//  makes the next two captures wait three delay steps longer. Two, because rising and falling edges are
+//  not equally fast: if only every second edge is too slow, the reflex must not let go in between.
 module path_test (
     input  wire c2,
     input  wire rst_n,
@@ -175,7 +195,7 @@ module path_test (
     endgenerate
 
     // capture clock: rises when c2 falls, or three steps later when late = 1
-    reg  late, warn;
+    reg  late, warn, warn_old;
     wire cm, cap_clk, can_clk, arrive_can;
     (* keep *) ro_mux2 u_cm (.s(late), .d0(c2), .d1(d[3]), .y(cm));
     (* keep *) ro_inv  u_ci (.A(cm), .Y(cap_clk));
@@ -189,14 +209,15 @@ module path_test (
     // the verdict is taken at the next launch, before launch changes
     always @(posedge c2 or negedge rst_n)
         if (!rst_n) begin
-            launch <= 1'b0; miss <= 1'b0; warn <= 1'b0;
+            launch <= 1'b0; miss <= 1'b0; warn <= 1'b0; warn_old <= 1'b0;
         end else begin
             launch <= ~launch;
             miss   <= cap ^ launch;
             warn   <= (can ^ launch) & reflex;
+            warn_old <= warn;
         end
     // late changes only while both possible capture clocks are low, so the capture clock is clean
-    always @(posedge d[4] or negedge rst_n) if (!rst_n) late <= 1'b0; else late <= warn;
+    always @(posedge d[4] or negedge rst_n) if (!rst_n) late <= 1'b0; else late <= warn | warn_old;
 endmodule
 
 // ---------------------------------------------------------------- top of the core

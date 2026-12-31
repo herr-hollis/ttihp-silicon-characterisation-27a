@@ -65,7 +65,13 @@ Every board of the shuttle carries this tile, so you can measure your own chip:
 
 ## How the rings are placed
 
-Every ring is a small block of gates placed by hand ([make_placement.py](make_placement.py) writes [src/placement.cfg](src/placement.cfg)). The 64 crowd rings use one pattern, repeated 64 times, and each ring sits next to the ring it is linked to. Without this, the layout tool spread the gates of some rings over a tile that is about 90 % full. In that layout, rings with the same gates differed by up to 45 % in estimated speed, and the link could no longer hold all 64 in step. The tool places all other gates.
+Every ring is a small block of gates placed by hand ([make_placement.py](make_placement.py) writes [src/placement.cfg](src/placement.cfg)). The 64 crowd rings use one pattern, repeated 64 times, and each ring sits next to the ring it is linked to. Without this, the layout tool spread the gates of some rings over a tile that is about 90 % full. In that layout, rings with the same gates differed by up to 45 % in estimated speed, and the link could no longer hold all 64 in step. The gates between the rings and the counter are placed by hand too. The tool places all other gates.
+
+## How a ring reaches the counter
+
+All rings share one counter, so a ring signal passes several gates on its way there. A gate with several inputs does not pass rising and falling edges equally fast. In an earlier version, a plain tree of NAND and NOR gates, every gate made the same half of the signal shorter. A transistor-level simulation showed that nothing was left of the pulses of a fast ring. The normal digital tests cannot see this, because they treat both edges alike.
+
+The read-out now has a row of select gates in the middle. They turn the resting level around, so the gates behind them give back what the gates before them took. By the timing tables of the cell library, the shortest pulse on the way keeps about two thirds of its length and is almost back to full length at the counter. The tests now use separate delays for rising and falling edges, and their counter ignores pulses that are too short.
 
 ## Background and related work
 

@@ -6,9 +6,10 @@ It answers the same register commands as the chip. EVERYTHING IT REPORTS IS MADE
  - ten ring speeds come from layout-extracted ngspice simulations (typical, 1.20 V, 27 C) of the
    previous version of the chip, scaled for the shorter wires of the hand-placed rings;
    the other rings are library delays with the wires of a test layout, the adders library delays alone
- - the supply numbers (2.5 ohm switch and wiring, 1 nH, 0.3 ohm, 1 nF, 0.21 mA per ring, 0.58 mA per
-   heavy ring) are estimates or assumptions, not values of the Tiny Tapeout chip
- - the wires make the crowd rings differ by 0.6 % (estimated from a test layout), random mismatch adds
+ - the currents (0.235 mA per crowd ring, 0.63 mA per heavy ring) and 1.7 ohm for the power switch come
+   from ngspice. The wires in the tile (0.5 ohm) are estimated, and 1 nH, 0.3 ohm and 1 nF for the package
+   and the rest of the chip are assumptions
+ - the wires make the crowd rings differ by 0.6 % (estimated from the layout), random mismatch adds
    0.53 % (simulated)
 
     python3 virtual_chip.py [chip number]
@@ -22,8 +23,8 @@ import oscilloscope as s
 SPEED = {91: 1.425, 0: 1.251, 90: 0.683, 64: 2.057, 65: 0.772, 67: 0.947, 68: 0.794, 69: 0.680, 70: 0.609, 71: 0.443, 72: 1.172, 73: 0.643,
          66: 0.407, 74: 0.525, 75: 0.498, 76: 0.764, 77: 0.442, 78: 0.475, 79: 1.077, 80: 1.279, 81: 1.417, 82: 1.299,
          83: 0.404, 84: 0.659, 85: 0.208, 86: 0.708, 87: 0.822, 88: 0.822}
-R_SW, L_PK, R_PK, C_DIE = 2.5, 1.0e-9, 0.3, 1.0e-9
-I_RING, I_HEAVY = 0.21e-3, 0.58e-3
+R_SW, L_PK, R_PK, C_DIE = 2.2, 1.0e-9, 0.3, 1.0e-9
+I_RING, I_HEAVY = 0.235e-3, 0.63e-3
 STEP, LINE0, JITTER = 0.40, 0.95, 0.03          # ns: delay step, fixed part of the line, noise of an arrival
 
 

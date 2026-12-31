@@ -7,7 +7,7 @@ RTL simulation of the complete chip with [cocotb](https://docs.cocotb.org/en/sta
     make FULL=yes       # with the real measurement length of 65,536 clock cycles (hours)
     make SHOW=yes       # only the demo, for the wave viewer (under a minute)
 
-After layout, the GitHub job `gl_test` runs `make GATES=yes`. It tests the netlist of the finished chip: all 92 oscillators, the counter with its full length, every delay step, the path test, the reflex and the link (`test_gl.py`, about 15 seconds). The cells in `gl_cells.v` carry typical library delays without wires, because the models that come with the library have no delay and a ring without delay stops the simulator.
+After layout, the GitHub job `gl_test` runs `make GATES=yes`. It tests the netlist of the finished chip: all 92 oscillators, the counter with its full length, every delay step, the path test, the reflex and the link (`test_gl.py`, about 15 seconds). The cells in `gl_cells.v` carry typical library delays, because the models that come with the library have no delay and a ring without delay stops the simulator. Rising and falling edges have their own delay, and the flip-flops ignore clock pulses that are too short. So the test fails if the pulses of a ring get lost on the way to the counter.
 
 One test only: `COCOTB_TEST_FILTER=test_path_and_reflex make`
 

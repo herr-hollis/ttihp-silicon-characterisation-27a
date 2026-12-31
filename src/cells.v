@@ -20,8 +20,10 @@
 `ifdef COCOTB_SIM
 `timescale 1ns/1fs
 `define SIM_D(d) #((d)*tb.slow)
+`define SIM_RF(r,f) #((r)*tb.slow, (f)*tb.slow)
 `else
 `define SIM_D(d)
+`define SIM_RF(r,f)
 `endif
 
 (* keep_hierarchy *)
@@ -114,7 +116,7 @@ endmodule
 (* keep_hierarchy *)
 module ro_a22oi (input wire A1, input wire A2, input wire B1, input wire B2, output wire Y);
 `ifdef COCOTB_SIM
-    assign `SIM_D(0.04) Y = ~((A1 & A2) | (B1 & B2));
+    assign `SIM_RF(0.055, 0.025) Y = ~((A1 & A2) | (B1 & B2));
 `else
     sg13cmos5l_a22oi_1 u (.A1(A1), .A2(A2), .B1(B1), .B2(B2), .Y(Y));
 `endif
@@ -141,9 +143,29 @@ endmodule
 (* keep_hierarchy *)
 module ro_and2 (input wire A, input wire B, output wire Y);
 `ifdef COCOTB_SIM
-    assign `SIM_D(0.04) Y = A & B;
+    assign `SIM_RF(0.047, 0.033) Y = A & B;
 `else
     sg13cmos5l_and2_1 u (.A(A), .B(B), .X(Y));
+`endif
+endmodule
+
+// AND gates of the read-out. Their output rises later than it falls, which makes pulses shorter. The tests must
+// see that, so the simulation gives the two edges their own delay (difference as in the library's timing file).
+(* keep_hierarchy *)
+module ro_and3 (input wire A, input wire B, input wire C, output wire Y);
+`ifdef COCOTB_SIM
+    assign `SIM_RF(0.080, 0.043) Y = A & B & C;
+`else
+    sg13cmos5l_and3_1 u (.A(A), .B(B), .C(C), .X(Y));
+`endif
+endmodule
+
+(* keep_hierarchy *)
+module ro_and4 (input wire A, input wire B, input wire C, input wire D, output wire Y);
+`ifdef COCOTB_SIM
+    assign `SIM_RF(0.115, 0.050) Y = A & B & C & D;
+`else
+    sg13cmos5l_and4_1 u (.A(A), .B(B), .C(C), .D(D), .X(Y));
 `endif
 endmodule
 
@@ -233,11 +255,15 @@ endmodule
 (* keep_hierarchy *)
 module ro_tff (input wire clk, input wire rst_n, output wire q, output wire qn);
 `ifdef COCOTB_SIM
+    // like the library cell it ignores clock pulses that are too short (limits from the timing file)
     reg r;
+    realtime fell = 0;
+    always @(negedge clk) fell = $realtime;
     always @(posedge clk or negedge rst_n)
-        if (!rst_n) r <= 1'b0; else r <= ~r;
-    assign `SIM_D(0.15) q  = r;
-    assign `SIM_D(0.15) qn = ~r;
+        if (!rst_n) r <= 1'b0;
+        else if ($realtime - fell >= 0.131) #0.112 if (clk & rst_n) r <= ~r;
+    assign `SIM_D(0.04) q  = r;
+    assign `SIM_D(0.04) qn = ~r;
 `else
     sg13cmos5l_dfrbp_1 u (.CLK(clk), .D(qn), .RESET_B(rst_n), .Q(q), .Q_N(qn));
 `endif

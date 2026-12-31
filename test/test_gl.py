@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Gate-level tests: the same chip as a netlist of library cells, after layout (make GATES=yes).
 
-They prove that every ring survived synthesis and layout and still starts, stops and can be counted.
-The cell delays (gl_cells.v) are typical library values without wires, so the speeds are only rough.
+They prove that every ring survived synthesis and layout, still starts and stops, and that its pulses
+reach the counter. The cell delays (gl_cells.v) are typical library values, so the speeds are only rough.
 """
 
 import cocotb
@@ -143,10 +143,14 @@ async def test_gl_path_and_reflex(dut):
     first = 35
     while not await late(first):
         first += 1
-    dut._log.info(f"first late path: {first} steps")
-    assert await late(10) == 0
-    assert await late(first) == 10 and await late(first, REFLEX) == 0
-    assert await late(first + 6) == 10 and await late(first + 6, REFLEX) == 10
+    # rising and falling edges are not equally fast, so between two taps only every second edge is late
+    full = first
+    while await late(full) < 10:
+        full += 1
+    dut._log.info(f"first late path: {first} steps, from {full} steps every edge is late")
+    assert full - first <= 3
+    assert await late(10) == 0 and await late(first, REFLEX) == 0
+    assert await late(first + 8) == 10 and await late(first + 8, REFLEX) == 10
 
 
 @cocotb.test()

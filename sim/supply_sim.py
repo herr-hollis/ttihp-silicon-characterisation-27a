@@ -4,7 +4,7 @@
 It answers five questions before the chip is frozen:
   1 switch   how much voltage does the tile lose in the power switch that feeds it?
   2 current  how much current does one crowd ring draw, and one heavy ring?
-  3 readout  do the fastest rings get through the read-out gates and the first divider?
+  3 readout  do the pulses of the fastest rings get through the read-out gates, and does the first divider follow?
   4 crowd    how far does the supply dip when the crowd starts, does a sensor ring follow the dip,
              and do the rings pull each other into step through the shared supply alone?
   5 link     do the rings run at one common speed when the link gates are switched on?
@@ -37,7 +37,9 @@ LAYOUT_GHZ = 1.425          # INV-11, typical, 1.20 V, 27 C: simulated with the 
                             # (1.265), scaled for the shorter wires of the hand-placed rings
 C_NODE = 4.0                # fF of wiring per ring node, first guess
 C_FAST = 4.4                # more wiring per node of the fastest ring: its gates are set apart on purpose
-C_TREE = 8.0                # fF of wiring per node of the read-out gates
+C_TREE = 8.0                # fF of wiring behind the first divider
+C_CELL = 2.3                # fF of wiring inside each read-out cell, at its output and between its two stages
+W_P, W_X, W_M, W_Z, W_T = 7.0, 12.0, 4.0, 11.0, 1.0       # fF of wiring at the read-out gates
 SWITCH = "sg13_lv_pmos w=1912.5u l=0.2u ng=255 m=1"
 SWITCH_8 = "sg13_lv_pmos w=240u l=0.2u ng=32 m=1"          # one eighth
 # mismatch of the 8 crowd rings, in units of its standard deviation: evenly spaced parts of a bell curve
@@ -136,45 +138,105 @@ def q_current():
 
 
 # ---------------------------------------------------------------- 3 read-out at top speed
+PINS, INNER = {}, {}
+CASES = [("mos_ss", 1.08, 125), ("mos_ss", 1.20, -40), ("mos_tt", 1.20, 27), ("mos_sf", 1.20, 27), ("mos_fs", 1.20, 27),
+         ("mos_ff", 1.20, 27), ("mos_ff", 1.32, -40)]
+
+
+def gate(name, cell, out, **pin):
+    """One library cell. The order of the pins is read from the kit, never guessed. Pins that are not named rest at 1."""
+    if not PINS:
+        for m in re.finditer(r"^\.subckt\s+sg13cmos5l_(\w+)\s+([^\n]*)\n(.*?)^\.ends", open(STD).read(), re.M | re.S | re.I):
+            PINS[m.group(1)] = m.group(2).split()
+            i = re.search(r"^X\w+ X (\w+) VSS ", m.group(3), re.M)      # an AND cell: the node between NAND and inverter
+            INNER[m.group(1)] = i.group(1) if i else None
+    known = dict(pin, VDD="VDD", VSS="VSS", X=out, Y=out)
+    return "X%s %s sg13cmos5l_%s" % (name, " ".join(known.get(p, "VDD") for p in PINS[cell]), cell)
+
+
+# The way of each kind of ring to the counter: (gate, pin of the signal, pin held at 0, wiring at its output in fF).
+# The wiring is the longest one of its kind in the layout. The rings that are not listed are slower than these.
+WAYS = {
+    "crowd": [("a22oi_1", "A1", "B2", W_P), ("and4_1", "D", "", W_X), ("a22oi_1", "B1", "A2", W_M), ("and4_1", "C", "", W_Z), ("and2_1", "A", "", W_T)],
+    "INV-11": [("and4_1", "A", "", W_X), ("a22oi_1", "A1", "B2", W_M), ("and2_1", "A", "", W_Z), ("and2_1", "B", "", W_T)],
+    "inv_4": [("and4_1", "A", "", W_X), ("a22oi_1", "B1", "A2", W_M), ("and2_1", "A", "", W_Z), ("and2_1", "B", "", W_T)],
+    "INV-5": [],
+}
+
+
+def edges(t, v, level):
+    """Times at which the signal crosses the level: (rising, falling)."""
+    up, down = [], []
+    for i in range(1, len(t)):
+        if (v[i - 1] < level) != (v[i] < level):
+            x = t[i - 1] + (level - v[i - 1]) * (t[i] - t[i - 1]) / (v[i] - v[i - 1])
+            (up if v[i] >= level else down).append(x)
+    return up, down
+
+
+def pulses(up, down):
+    """Shortest high and shortest low time after the start."""
+    e = sorted([(x, 1) for x in up] + [(x, 0) for x in down])
+    hi = [b[0] - a[0] for a, b in zip(e, e[1:]) if a[1] == 1]
+    lo = [b[0] - a[0] for a, b in zip(e, e[1:]) if a[1] == 0]
+    return (min(hi), min(lo)) if hi and lo else (0.0, 0.0)
+
+
 def q_readout(c, pool):
-    cases = [("mos_ss", 1.08, 125), ("mos_ss", 1.20, -40), ("mos_tt", 1.20, 27), ("mos_ff", 1.20, 27), ("mos_ff", 1.32, -40)]
+    t0, t1 = 5.0, 30.0
 
     def one(job):
-        fast, (corner, vdd, temp) = job
-        name = "read_%s_%s_%.2f_%d" % ("inv5" if fast else "inv8", corner, vdd, temp)
+        kind, (corner, vdd, temp) = job
+        name = "read_%s_%s_%.2f_%d" % (kind.replace("-", ""), corner, vdd, temp)
         body = ["Vsup VDD 0 %.3f" % vdd, "Vr RST 0 pwl(0 0 1n 0 1.02n %.3f)" % vdd]
-        b, out = ring("r", 5 if fast else 11, "inv_2" if fast else "inv_8", "VDD", "VDD", c + C_FAST if fast else c)
+        n = 5 if kind == "INV-5" else 11
+        b, out = ring("r", n, "inv_4" if kind == "inv_4" else "inv_2", "VDD", "VDD", c + C_FAST if n == 5 else c,
+                      link=("VDD", "VDD") if kind == "crowd" else None)
         body += b
-        if fast:                                    # INV-5 joins at the last gate of the read-out tree
-            body += ["Xt5 osc VDD %s VDD VSS sg13cmos5l_nand2_2" % out]
-        else:                                       # the inv_8 ring passes the whole tree
-            body += ["Xt1 a %s VDD VDD VDD VDD VSS sg13cmos5l_nand4_1" % out,
-                     "Xt2 b a VSS VSS VDD VSS sg13cmos5l_nor3_2", "Xt3 cc b VDD VDD VDD VSS sg13cmos5l_nand3_1",
-                     "Xt4 d cc VSS VDD VSS sg13cmos5l_nor2_2", "Xt5 osc d VDD VDD VSS sg13cmos5l_nand2_2"]
-            body += ["Cw%s %s VSS %.3ff" % (x, x, C_TREE) for x in ("a", "b", "cc", "d")]
-        # first divider with the load of its three clock inputs and its own feedback
-        body += ["Cwo osc VSS %.3ff" % C_TREE, "Xff q qn osc qn RST VDD VSS sg13cmos5l_dfrbp_1",
+        nodes, sig = [out], out
+        for k, (cell, pin, zero, wire) in enumerate(WAYS[kind]):
+            new = "w%d" % k
+            body.append(gate("w%d" % k, cell, new, **dict({pin: sig}, **({zero: "VSS"} if zero else {}))))
+            body.append("Cw%d %s VSS %.3ff" % (k, new, wire + C_CELL))
+            if cell.startswith("and"):                 # wiring inside the cell, between its NAND and its inverter
+                body.append("Ci%d xw%d.%s VSS %.3ff" % (k, k, INNER[cell], C_CELL))
+            sig = new
+            nodes.append(new)
+        # the last gate and the first divider with the load of its three clock inputs and its own feedback
+        body += [gate("last", "nand2_2", "osc", B=sig) if kind == "INV-5" else gate("last", "nand2_2", "osc", A=sig),
+                 "Cwo osc VSS %.3ff" % (W_T + C_CELL), gate("ff", "dfrbp_1", "", Q="q", Q_N="qn", CLK="osc", D="qn", RESET_B="RST"),
                  "Cwq q VSS %.3ff" % (9 + C_TREE), "Cwn qn VSS %.3ff" % C_NODE, ".ic v(%s)=0" % out]
-        ctl = ["save v(%s) v(osc) v(q)" % out, "tran 5p 30n 0 2.5p"]
-        for n, tag in ((out, "r"), ("osc", "o"), ("q", "q")):
-            k = 2 if tag == "q" else 4
-            ctl += ["meas tran %s1 when v(%s)=%.3f rise=%d" % (tag, n, vdd / 2, k),
-                    "meas tran %s2 when v(%s)=%.3f rise=%d" % (tag, n, vdd / 2, k + (5 if tag == "q" else 10))]
-            ctl += ["let d%s = (%s2-%s1)*1e9" % (tag, tag, tag), "echo EDGES %s $&d%s" % (tag, tag)]
-        text = spice(name, corner, temp, body, ctl)
-        # a signal that does not move has no edges to measure: that is a result, not a crash
-        d = {k: float(v) for k, v in re.findall(r"^EDGES (\w) ([-+.\deE]+)\s*$", text, re.M)}
-        if "r" not in d:
-            sys.exit("%s did not finish. The simulator said:\n%s" % (name, text[-2500:]))
-        return job, (10 / d["r"], d["r"] / d["o"] if d.get("o") else 0, d["r"] / d["q"] if d.get("q") else 0)
+        nodes += ["osc", "q"]
+        data = "%s/%s.txt" % (WORK, name)
+        ctl = ["save " + " ".join("v(%s)" % x for x in nodes), "tran 5p %.0fn 0 2.5p" % t1,
+               "wrdata %s " % data + " ".join("v(%s)" % x for x in nodes), "echo RES 1"]
+        values(name, spice(name, corner, temp, body, ctl), 1)
+        t, v = [], [[] for _ in nodes]
+        for line in open(data):
+            f = line.split()
+            if len(f) == 2 * len(nodes) and float(f[0]) * 1e9 > t0:
+                t.append(float(f[0]) * 1e9)
+                for k in range(len(nodes)):
+                    v[k].append(float(f[2 * k + 1]))
+        os.remove(data)                                # these files are large, the numbers above are all that is needed
+        e = [edges(t, x, vdd / 2) for x in v]
+        r = e[0][0]
+        half = (r[-1] - r[0]) / (len(r) - 1) / 2       # half a period of the ring
+        w = [pulses(*x) for x in e[:-1]]
+        # the same number of edges at the counter as at the ring, and half as many behind the divider
+        arrives = abs(len(e[-2][0]) - len(r)) <= 1
+        divides = abs(2 * len(e[-1][0]) - len(r)) <= 2
+        return job, 0.5 / half, min(min(x) for x in w) / half, w[-1], arrives, divides
 
-    say("3 readout  ring, corner, supply, temperature: frequency, and what the divider makes of it")
+    say("3 readout  ring, corner, supply, temperature: frequency, shortest pulse on the way to the counter (100 % = half a")
+    say("           period, 0 % = pulses get lost), high and low time at the counter, and what the divider makes of it")
     good = True
-    for (fast, k), (fr, ro, rq) in pool.map(one, [(f, k) for f in (True, False) for k in cases]):
-        ok = abs(ro - 1) < 0.02 and abs(rq - 1) < 0.02
+    for (kind, k), f, share, (hi, lo), arrives, divides in pool.map(one, [(r, k) for r in WAYS for k in CASES]):
+        ok = arrives and divides
         good &= ok
-        say("           %-5s %s %.2f V %4d C  %.3f GHz  %s" % ("INV-5" if fast else "inv_8", k[0], k[1], k[2], fr,
-            "divides by 2" if ok else "FAILS (tree %.2f, divider %.2f of the right rate)" % (ro, rq)))
+        say("           %-6s %s %.2f V %4d C  %.3f GHz  %3.0f %%  %3.0f / %3.0f ps  %s" % (kind, k[0], k[1], k[2], f, 100 * share, 1e3 * hi, 1e3 * lo,
+            "divides by 2" if ok else "FAILS (%s)" % ("the divider does not follow" if arrives else "the pulses do not arrive")))
+    say("           the read-out %s" % ("works in all cases" if good else "DOES NOT WORK IN ALL CASES"))
     return good
 
 

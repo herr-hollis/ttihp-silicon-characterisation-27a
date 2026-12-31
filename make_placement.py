@@ -7,6 +7,7 @@ ring is a small tidy block:
   - the 64 crowd rings use one pattern of 11 gates, repeated 64 times. Each ring sits next to the ring it is linked to.
   - all other rings are flat loops in two rows, grouped around the gate that reads them.
   - the fastest ring has long wires on purpose, because the first counter stage must be able to follow it.
+  - the gates that lead from the rings to the counter sit between the rings, so that their wires stay short.
   - the heavy load rings sit on the outer supply straps, so that the current has short ways.
 All other gates are placed by the layout tool. The circuit itself is not changed.
 
@@ -19,7 +20,7 @@ import os
 SITE, ROW, X0, Y0 = 0.48, 3.78, 2.88, 3.78
 W = {"inv_1": 3, "inv_2": 4, "inv_4": 6, "inv_8": 10, "nand2_2": 6, "nand3_1": 5, "nand4_1": 6, "nor2_2": 6, "nor3_2": 9,
      "a21oi_2": 8, "a22oi_1": 6, "o21ai_1": 5, "xor2_1": 8, "xnor2_1": 8, "mux2_1": 10, "buf_1": 4, "and2_1": 5,
-     "tielo": 4, "tiehi": 4, "dlygate4sd3_1": 9, "dfrbp_1": 29}
+     "and3_1": 7, "and4_1": 8, "tielo": 4, "tiehi": 4, "dlygate4sd3_1": 9, "dfrbp_1": 29}
 cells = {}                     # instance -> (cell, site, row, flipped)
 used = {}                      # (row, site) -> instance
 
@@ -64,7 +65,7 @@ def crowd(site0, row0):
     r = 0
     for col, a, b in ((0, 0, 7), (1, 7, 4), (2, 4, 7), (3, 7, 0), (2, 0, 3), (1, 3, 0)):
         up = b > a
-        s0 = site0 + 30 * col + 6
+        s0 = site0 + 32 * col + 8                # the 8 sites in front of a ring are for the read-out gates
         for u in (range(a, b + 1) if up else range(a, b - 1, -1)):
             base = row0 + 4 * u                  # a pair is four rows high
             crowd_ring(r, s0, base if up else base + 2)
@@ -135,15 +136,16 @@ def loop(gates, site, row, tap="left", first="low"):
 
 
 def cluster(center, row, tree, left=(None, None), right=(None, None)):
-    """Up to four rings around the gate that reads them. left and right hold the slots of the lower and upper ring."""
+    """Up to four rings around the gates that read them. left and right hold the slots of the lower and upper ring.
+    tree: (gate, cell, row above the lowest one). These gates sit in the 8 sites between left and right."""
     for slot, first, dr in ((left[0], "low", 0), (left[1], "high", 2)):
         if slot:
             loop(chain(slot), center, row + dr, "right", first)
     for slot, first, dr in ((right[0], "low", 0), (right[1], "high", 2)):
         if slot:
-            loop(chain(slot), center + 6, row + dr, "left", first)
-    for n, dr in tree:
-        put(B + "g_t1[%d].u/u" % n, "nand4_1", center, row + dr)
+            loop(chain(slot), center + 8, row + dr, "left", first)
+    for name, c, dr in tree:
+        put(B + name + "/u", c, center, row + dr)
 
 
 def heavy(n, center, row):
@@ -156,23 +158,29 @@ def heavy(n, center, row):
 
 
 def everything():
-    crowd(121, 4)
+    left = 113
+    crowd(left, 4)
+    # Read-out of the crowd. Rings 8 g to 8 g + 7 are a column of eight half as high as the crowd, their AND gate sits
+    # in the middle of it. The select gates are weak, so they sit close to the gate that joins them.
+    for n, (col, row) in enumerate(((0, 12), (0, 28), (1, 28), (2, 28), (3, 28), (3, 12), (2, 12), (1, 12))):
+        put(B + "g_x[%d].u/u" % n, "and4_1", left + 32 * col, row)
+    for n, row in enumerate((19, 21, 23, 17)):
+        put(B + "u_m%d/u" % n, "a22oi_1", left + 65, row)
+    put(B + "u_z0/u", "and4_1", left + 64, 20)
     # bottom strip, to the right of the silicon art
-    cluster(148, 0, [(9, 1)], left=(70, 69), right=(71, 72))
-    cluster(246, 0, [(11, 1)], left=(77, 79), right=(78, 80))
-    cluster(344, 0, [(12, 1), (14, 2)], left=(82, 91), right=(81, None))
+    cluster(148, 0, [("u_q1", "and3_1", 1)], left=(70, 69), right=(71, None))
+    cluster(248, 0, [("u_x9", "and4_1", 1), ("u_y9", "and2_1", 2)], left=(77, 79), right=(78, 72))
+    cluster(350, 0, [("u_x10", "and4_1", 1), ("u_x11", "and4_1", 2), ("u_y10", "and2_1", 3)], left=(82, 91), right=(81, 80))
     # to the right of the crowd
-    cluster(327, 4, [(8, 1)], left=(66, 65), right=(68, 67))
-    cluster(315, 8, [(10, 1)], left=(73, 74), right=(75, 76))
+    cluster(327, 4, [("u_x8", "and4_1", 1), ("u_y8", "and2_1", 2), ("u_m4", "a22oi_1", 3)], left=(66, 65), right=(68, 67))
+    cluster(315, 8, [("u_m5", "a22oi_1", 0), ("u_q3", "and4_1", 1), ("u_z1", "and2_1", 2)], left=(73, 74), right=(75, 76))
     # The fastest ring has only five gates. Packed tightly it would outrun the first counter stage, so its gates are
     # set about 28 um apart on a closed path. That is the only ring whose wires are long on purpose.
     for (inst, c), (site, row) in zip(chain(64), ((244, 13), (244, 20), (273, 24), (302, 20), (302, 13))):
         put(B + inst, c, site, row)
-    # the last gates of the read-out tree and the first two counter stages, next to it
+    # the last gates of the read-out and the first two counter stages, next to it
     put(B + "u_t5/u", "nand2_2", 255, 13)
-    put(B + "u_t4/u", "nor2_2", 261, 13)
-    put(B + "u_t3a/u", "nand3_1", 267, 13)
-    put(B + "u_t3b/u", "nand2_2", 272, 13)
+    put(B + "u_t4/u", "and2_1", 261, 13)
     put("core.u_pre/u", "dfrbp_1", 244, 14)
     put("core.u_b0/x", "xor2_1", 250, 15)
     put("core.u_b0/u", "dfrbp_1", 258, 15)
