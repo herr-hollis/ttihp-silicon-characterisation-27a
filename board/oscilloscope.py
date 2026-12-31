@@ -13,6 +13,7 @@ On the board (copy this file there, then in the REPL):
     s.id_card(c)          # two lines about your chip: post them, compare them with other boards
     s.sing(c)             # every gate as a tone on uio[7] (Tiny Tapeout Audio Pmod)
 
+show.py turns the same measurements into coloured pictures.
 On a computer, to rehearse:  python3 virtual_chip.py
 """
 
@@ -22,7 +23,12 @@ NAMES = {0: "crowd ring 0", 91: "INV 11", 64: "INV 5", 65: "INV 21", 66: "INV 41
          85: "ripple adder 16", 86: "carry-skip adder 8", 87: "Brent-Kung adder 8", 88: "Kogge-Stone adder 8", 90: "Kogge-Stone adder 16"}
 INV5, LINE, REF = 64, 89, 91
 GATE = 65536
-SENS = 1.8          # speed lost per volt of supply, 1/V, from simulation (INV-11 and INV-5 near 1.20 V)
+SENS = 1.73         # speed lost per volt of supply, 1/V, simulated for the sensor ring (INV-5) between 1.17 and 1.20 V
+# How the wires make the 64 crowd rings differ, in 0.01 % from their mean, the same on every chip.
+# An estimate from the wires of the final layout. What a real chip adds to it are its random transistors.
+LAYOUT = (56, 65, 6, -13, 30, -12, 39, 61, 6, 23, -8, -4, -58, -61, -48, -20, 17, -6, -24, -55, -69, -144, -43, -37,
+          -124, -69, -118, 79, -56, 40, 43, -12, 22, -41, 35, -2, 27, -14, 51, -50, 20, -76, 59, 62, 53, 32, 75, 19,
+          45, 80, 55, 76, 34, 56, -90, 8, -11, -17, -9, 8, 37, -32, 32, -32)
 
 
 class Chip:
@@ -101,11 +107,12 @@ class Chip:
         return step, fixed
 
 
-def id_card(c):
+def id_card(c, f=None):
     """Two lines that describe a chip, to post and compare. Returns the speeds of the 64 crowd rings in GHz.
     The rings have the same gates but different wires. The wires are the same on every chip, so only
-    compare() with a second chip shows the random differences between transistors."""
-    f = [c.freq(i) for i in range(64)]
+    compare() with a second chip shows the random differences between transistors.
+    f: the speeds, if they have been measured already."""
+    f = f or [c.freq(i) for i in range(64)]
     mean = sum(f) / 64
     print("INV %.4f GHz | NAND2 %.4f | NOR2 %.4f | crowd %.4f | clock %.3f MHz" % (
         c.freq(REF), c.freq(67), c.freq(68), mean, c.hz / 1e6))
@@ -132,8 +139,8 @@ def gates(c):
     return out
 
 
-def droop(c, level=8, heavy=True, repeat=20, sensor=INV5, show=True):
-    """Supply droop after the crowd starts. Returns (time in ns, change of supply in mV).
+def droop_points(c, level=8, heavy=True, repeat=20, sensor=INV5):
+    """Supply droop after the crowd starts, point by point while the chip measures: (time in ns, change in mV).
     Time 0 is the moment the start signal leaves the delay line.
 
     Each reading is the average speed of the sensor ring over one clock period that starts d ns
@@ -155,36 +162,44 @@ def droop(c, level=8, heavy=True, repeat=20, sensor=INV5, show=True):
         return total / n
 
     rest = window(12, 0, 4 * repeat)                    # long after the crowd stopped, before it starts
-    taps = min(63, int(period / step + 0.999))
     grid = []                                           # (end of window after the start of the crowd, average)
-    for k in (15, 16, 17, 18):
-        for tap in range(taps, -1, -1):
-            end = (k - 15) * period - tap * step - fixed
-            if not grid or end > grid[-1][0] + 0.3 * step:
-                grid.append((end, window(k, tap, repeat) / rest))
-    c.quiet()
-    c.clock(50000000)
 
     def average(end):
         """Reading of the window that ends at this time, by straight lines between the readings."""
         if end <= grid[0][0]:
             return 1.0
-        for (a, x), (b, y) in zip(grid, grid[1:]):
+        for i in range(len(grid) - 1):
+            (a, x), (b, y) = grid[i], grid[i + 1]
             if a <= end <= b:
                 return x + (y - x) * (end - a) / (b - a)
         return grid[-1][1]
 
     n = int(period / (4 * step) + 0.5)                  # points per clock period, so windows fit the grid
     h = period / n
-    speed, out = [1.0] * n, []
-    end = -h * int(-grid[0][0] / h)
-    while end + h <= grid[-1][0]:
-        s = speed[-n] + (average(end + h) - average(end)) * n
-        speed.append(s)
-        out.append((end + h / 2, 1000 * (s - 1) / SENS))
-        end += h
-    if show:
-        for t, mv in out:
+    speed, start = [1.0] * n, None
+    for k in (15, 16, 17, 18):
+        for tap in range(min(63, int(period / step + 0.999)), -1, -1):
+            end = (k - 15) * period - tap * step - fixed
+            if grid and end <= grid[-1][0] + 0.3 * step:
+                continue
+            grid.append((end, window(k, tap, repeat) / rest))
+            if start is None:
+                start = -h * int(-end / h)
+            while start + h <= grid[-1][0]:
+                x = speed[-n] + (average(start + h) - average(start)) * n
+                speed.append(x)
+                yield start + h / 2, 1000 * (x - 1) / SENS
+                start += h
+    c.quiet()
+    c.clock(50000000)
+
+
+def droop(c, level=8, heavy=True, repeat=20, sensor=INV5, show=True):
+    """The same as a list. Prints it as numbers and bars."""
+    out = []
+    for t, mv in droop_points(c, level, heavy, repeat, sensor):
+        out.append((t, mv))
+        if show:
             print("%7.2f ns %7.1f mV  %s" % (t, mv, "#" * max(0, int(-mv + 0.5))))
     return out
 
@@ -265,8 +280,10 @@ class BoardPort:
     """Pins of the Tiny Tapeout demo board, through its MicroPython library (ttboard)."""
 
     def __init__(self):
+        import ttboard.log as log
         from ttboard.demoboard import DemoBoard
         from ttboard.mode import RPMode
+        log.basicConfig(level=log.WARN)                 # no message in the pictures at every change of the clock
         tt = self.tt = DemoBoard.get()
         tt.mode = RPMode.ASIC_RP_CONTROL
         tt.shuttle.tt_um_herrhollis_si_characterisation.enable()

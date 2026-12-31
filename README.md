@@ -39,7 +39,13 @@ With Icarus Verilog, cocotb and GTKWave:
 
 One screen shows the droop, the late signal, the rescue and the rings. Click into the part `APART` or `IN STEP` and zoom in to see eight rings drift apart or run in step. Gate delays and the supply in this simulation are assumptions.
 
-`python3 board/virtual_chip.py` runs the script for the real demo board against a pretend chip. Its numbers come from a model.
+The scripts for the real demo board run against a pretend chip too:
+
+    python3 board/virtual_chip.py show
+
+![Four screens of the show: the supply droop, late signals and their rescue, 64 rings without and with the link, and the fastest ring with a gold star](board/show.png)
+
+*Rehearsal with the pretend chip. Every number in this picture comes from a model, none from silicon.*
 
 ## Run the tests
 
@@ -52,16 +58,16 @@ The tests simulate the complete chip: every ring alone, crowd size, link, supply
 
 Every board of the shuttle carries this tile, so you can measure your own chip:
 
-1. Copy the script to the board: `mpremote cp board/oscilloscope.py :`
+1. Copy two scripts to the board: `mpremote cp board/oscilloscope.py board/show.py :`
 2. Open the [Tiny Tapeout Commander](https://commander.tinytapeout.com), connect, and open the REPL tab.
 3. Type
 
-       import oscilloscope as s
-       c = s.connect()
-       s.in_step(c)
-       s.id_card(c)
+       import show
+       show.run()
 
-`id_card` prints the speeds of your chip on two lines. Please post them in an issue. The wiring of the 64 rings is the same on every chip, so it cancels when two chips are compared, and what remains are the random differences between transistors.
+The chip draws its own pictures there, no other program is needed. A red LED with a 1 kohm resistor from `uio[6]` to GND lights up while signals are late, and a passive piezo buzzer or the Audio Pmod on `uio[7]` lets you hear the droop.
+
+The act "your turn" prints the speeds of your chip on two lines. Please post them in an issue. The wiring of the 64 rings is the same on every chip, so it cancels when two chips are compared, and what remains are the random differences between transistors.
 
 ## How the rings are placed
 
@@ -71,19 +77,19 @@ Every ring is a small block of gates placed by hand ([make_placement.py](make_pl
 
 All rings share one counter, so a ring signal passes several gates on its way there. A gate with several inputs does not pass rising and falling edges equally fast. In an earlier version, a plain tree of NAND and NOR gates, every gate made the same half of the signal shorter. A transistor-level simulation showed that nothing was left of the pulses of a fast ring. The normal digital tests cannot see this, because they treat both edges alike.
 
-The read-out now has a row of select gates in the middle. They turn the resting level around, so the gates behind them give back what the gates before them took. In a transistor-level simulation ([sim/supply_sim.py](sim/supply_sim.py)) the counter follows the crowd rings and the fastest other rings in all 28 cases, from slow transistors at 1.08 V and 125 C to fast ones at 1.32 V and -40 C. The shortest pulse on the way keeps 65 % of its length. The tests now use separate delays for rising and falling edges, and their counter ignores pulses that are too short.
+The read-out now has a row of select gates in the middle. They turn the resting level around, so the gates behind them give back what the gates before them took. In a transistor-level simulation ([sim/supply_sim.py](sim/supply_sim.py)) the counter follows the crowd rings and the fastest other rings in all 28 cases, from slow transistors at 1.08 V and 125 C to fast ones at 1.32 V and -40 C. The shortest pulse on the way keeps 69 % of its length. The tests now use separate delays for rising and falling edges, and their counter ignores pulses that are too short.
 
 The timing check after layout covers the counter too, at the speed of the fastest ring ([src/signoff.sdc](src/signoff.sdc)). In the slowest case the counter can follow 2.1 GHz, while the fastest ring runs at about 1.3 GHz.
 
 ## How the link is switched off
 
-With the link off, every ring should run as if it were alone. In an earlier version the link gate ignored the neighbour logically, but the neighbour's signal still reached one of its transistors. A transistor-level simulation showed that this was enough to pull the rings into step, even with the link off. Now each ring has a small extra gate that only sends its signal to the next ring while the link is on.
+With the link off, every ring should run as if it were alone. In an earlier version the link gate ignored the neighbour logically, but the neighbour's signal still reached one of its transistors. A transistor-level simulation showed that this was enough to pull the rings into step, even with the link off. Now each ring has a small extra gate that only sends its signal to the next ring while the link is on. In the same simulation (8 rings, IHP models) the rings now keep their own speeds with the link off, and with the link on they run at one speed with their edges within 7 ps of each other.
 
 ## Background and related work
 
-- AMD engineers described a clock that adapts to supply droop in the 28 nm Steamroller processor: A. Grenat and others, ISSCC 2014 ([doi:10.1109/ISSCC.2014.6757358](https://doi.org/10.1109/ISSCC.2014.6757358)), and K. Wilcox and others, IEEE Journal of Solid-State Circuits, 2015 ([doi:10.1109/JSSC.2014.2357428](https://doi.org/10.1109/JSSC.2014.2357428)). The reflex here is a one-path model of that idea.
-- On-chip oscilloscopes are an established idea. Y. Zheng and K. L. Shepard built sampling oscilloscopes into a chip in 2003 ([doi:10.1109/TVLSI.2003.812313](https://doi.org/10.1109/TVLSI.2003.812313)). S. Pant and D. Blaauw measured supply noise with a digital on-chip oscilloscope that samples a repeated event, in 0.13 µm CMOS, in 2008 ([doi:10.1109/ESSCIRC.2008.4681810](https://doi.org/10.1109/ESSCIRC.2008.4681810)). Y. Ogasahara and others captured supply-noise waveforms with a gated ring oscillator made of standard cells in 2009 ([doi:10.1109/JSSC.2009.2020192](https://doi.org/10.1109/JSSC.2009.2020192)). T. Uezono and others rebuilt a supply waveform from a time-sliced ring oscillator in 2010 ([doi:10.1587/transele.E93.C.324](https://doi.org/10.1587/transele.E93.C.324)).
-- [rcyaon/droop-detector](https://github.com/rcyaon/droop-detector) senses supply sag with a ring oscillator on a Tiny Tapeout SKY130 tile.
+- AMD engineers described a clock that adapts to supply droop in the 28 nm Steamroller processor: A. Grenat and others, ISSCC 2014 ([doi:10.1109/ISSCC.2014.6757358](https://doi.org/10.1109/ISSCC.2014.6757358)), and K. Wilcox and others, IEEE Journal of Solid-State Circuits, 2015 ([doi:10.1109/JSSC.2014.2357428](https://doi.org/10.1109/JSSC.2014.2357428)). The reflex here is a one-path model of that idea. AMD's Zen server chip has a ring oscillator in every core as a voltmeter, and a clock stretcher against fast dips: N. Beck and others, ISSCC 2018 ([doi:10.1109/ISSCC.2018.8310173](https://doi.org/10.1109/ISSCC.2018.8310173)).
+- On-chip oscilloscopes are an established idea. Y. Zheng and K. L. Shepard built sampling oscilloscopes into a chip in 2003 ([doi:10.1109/TVLSI.2003.812313](https://doi.org/10.1109/TVLSI.2003.812313)). S. Pant and D. Blaauw measured supply noise with a digital on-chip oscilloscope that samples a repeated event, in 0.13 µm CMOS, in 2008 ([doi:10.1109/ESSCIRC.2008.4681810](https://doi.org/10.1109/ESSCIRC.2008.4681810)). Y. Ogasahara and others captured supply-noise waveforms with a gated ring oscillator made of standard cells in 2009 ([doi:10.1109/JSSC.2009.2020192](https://doi.org/10.1109/JSSC.2009.2020192)). T. Uezono and others rebuilt a supply waveform from a time-sliced ring oscillator in 2010 ([doi:10.1587/transele.E93.C.324](https://doi.org/10.1587/transele.E93.C.324)). X. Wang and others reconstruct a transient supply dip with a ring oscillator, 2017 ([doi:10.1109/TCAD.2016.2608885](https://doi.org/10.1109/TCAD.2016.2608885)).
+- Other Tiny Tapeout projects explore parts of the same subject. Supply droop: [rcyaon/droop-detector](https://github.com/rcyaon/droop-detector), [bbawj/tt-voltage-profile](https://github.com/bbawj/tt-voltage-profile) and [Kyrylo-Nazarevych/sxa1](https://github.com/Kyrylo-Nazarevych/sxa1). Warning before a timing error: [deeksha5334/tt-timing-margin-sensor](https://github.com/deeksha5334/tt-timing-margin-sensor). Speed of gates: [Parv-B/tt-binner](https://github.com/Parv-B/tt-binner). Coupled ring oscillators: [Ryan-hasi/tt-ising-machine](https://github.com/Ryan-hasi/tt-ising-machine).
 
 ## Files
 
@@ -91,7 +97,7 @@ With the link off, every ring should run as if it were alone. In an earlier vers
 |---|---|
 | `src/` | the chip: gate wrappers, rings, adders, core and top module, and the settings for layout and checks |
 | `test/` | RTL tests with a simple supply model, the demo for GTKWave, and a gate-level test of the finished layout |
-| `board/` | script for the demo board and the pretend chip |
+| `board/` | scripts for the demo board: `oscilloscope.py` measures, `show.py` draws, and `virtual_chip.py` is the pretend chip |
 | `sim/` | transistor-level simulation of the supply, the read-out, the crowd and the link |
 | `docs/` | datasheet |
 | `macros/` | silicon art |
